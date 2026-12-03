@@ -28,20 +28,24 @@ var _result_mutex := Mutex.new()
 var last_score: int = 0
 ## Timestamp (ms) when begin_speculative_search() launched the background task.
 var _speculative_start_ms: int = 0
+## Pure-GDScript engine used when the native library is absent (all exports).
+## One instance is kept so its transposition table survives between moves.
+var _pure_engine: RefCounted = null
+## True when captures by this AI are decided by FPS duels (set by GameController).
+var duel_aware: bool = false
 
 
 func _init() -> void:
 	is_ai = true
-	player_name = "Duke's AI"
+	player_name = "رایانه"
 	_native_available = ClassDB.class_exists(_NATIVE_CLASS)
+	if not _native_available:
+		var script: GDScript = load("res://scripts/controllers/pure_chess_ai.gd")
+		script.call("ensure_tables")
+		_pure_engine = script.new()
 
 func request_move(board: ChessBoardState, legal_moves: Array) -> void:
 	if legal_moves.is_empty():
-		return
-
-	if not _native_available:
-		var fallback_chosen := SimpleAIFallback.choose_move(board, legal_moves)
-		emit_signal("move_chosen", fallback_chosen if fallback_chosen != null else legal_moves[0])
 		return
 
 	var t := Engine.get_main_loop() as SceneTree
@@ -115,7 +119,7 @@ func request_move(board: ChessBoardState, legal_moves: Array) -> void:
 ## while the opponent's move animation is playing. Called by GameController
 ## immediately after apply the player's move to the board.
 func begin_speculative_search(board: ChessBoardState, legal_moves: Array) -> void:
-	if legal_moves.is_empty() or not _native_available:
+	if legal_moves.is_empty():
 		return
 	# If a previous speculative search is still running, skip.
 	if _search_in_progress:
@@ -181,13 +185,13 @@ func _print_search_timing(started_ms: int, legal_count: int, selected_difficulty
 func _difficulty_name(diff: int) -> String:
 	match diff:
 		Difficulty.CASUAL:
-			return "Casual"
+			return "مبتدی"
 		Difficulty.CHALLENGER:
-			return "Challenger"
+			return "چالشگر"
 		Difficulty.MASTER:
-			return "Master"
+			return "استاد"
 		_:
-			return "Unknown"
+			return "نامشخص"
 
 func _compute_search_budget(board: ChessBoardState, legal_count: int, selected_difficulty: int,
 		clock_left_ms: int, clock_inc_ms: int) -> Dictionary:
@@ -280,7 +284,13 @@ func _run_native_search_task(position_payload: Dictionary, search_depth: int, ti
 		"fallback": fallback_payload,
 	}
 
-	var native_obj: Object = ClassDB.instantiate(_NATIVE_CLASS)
+	var native_obj: Object = null
+	if _native_available:
+		native_obj = ClassDB.instantiate(_NATIVE_CLASS)
+	else:
+		native_obj = _pure_engine
+		position_payload["difficulty"] = difficulty
+		position_payload["duel_p"] = 0.45 if duel_aware else 1.0
 	if native_obj != null and native_obj.has_method("find_best_move"):
 		var raw_result: Variant = native_obj.call("find_best_move", position_payload, search_depth, time_limit_ms)
 		if raw_result is Dictionary:

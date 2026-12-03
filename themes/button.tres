@@ -1,6 +1,6 @@
 [gd_resource type="Theme" format=3 uid="uid://caxfi4yovmntm"]
 
-[ext_resource type="FontFile" uid="uid://b5wwdlpmaoo1t" path="res://assets/fonts/Montserrat-Bold.ttf" id="1_dpjbf"]
+[ext_resource type="FontFile" uid="uid://bwslf3mmtfog4" path="res://assets/fonts/NotoNastaliqUrdu.ttf" id="1_dpjbf"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_phej3"]
 content_margin_left = 40.0
@@ -68,13 +68,13 @@ corner_radius_bottom_right = 15
 corner_radius_bottom_left = 15
 
 [resource]
-Button/colors/font_color = Color(0.875, 0.875, 0.875, 1)
+Button/colors/font_color = Color(0.96, 0.91, 0.78, 1)
 Button/colors/font_disabled_color = Color(0.875, 0.875, 0.875, 0.5)
 Button/colors/font_focus_color = Color(0.95, 0.95, 0.95, 1)
-Button/colors/font_hover_color = Color(0.95, 0.95, 0.95, 1)
+Button/colors/font_hover_color = Color(0.96, 0.91, 0.78, 1)
 Button/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
 Button/colors/font_outline_color = Color(0.12408299, 0.12408296, 0.12408296, 1)
-Button/colors/font_pressed_color = Color(1, 1, 1, 1)
+Button/colors/font_pressed_color = Color(0.96, 0.91, 0.78, 1)
 Button/colors/icon_disabled_color = Color(1, 1, 1, 0.4)
 Button/colors/icon_focus_color = Color(1, 1, 1, 1)
 Button/colors/icon_hover_color = Color(1, 1, 1, 1)

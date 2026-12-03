@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c4hw36xh8k7cs"]
 
 [ext_resource type="Script" uid="uid://c0xp4xj7s8s8n" path="res://scripts/ui/nickname_input.gd" id="1_nick"]
-[ext_resource type="FontFile" uid="uid://bn1f5cgy4rauy" path="res://assets/fonts/Montserrat-Regular.ttf" id="2_p2ndv"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoNastaliqUrdu.ttf" id="2_p2ndv"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_p2ndv"]
 content_margin_left = 22.0
@@ -66,7 +66,7 @@ theme_override_fonts/font = ExtResource("2_p2ndv")
 theme_override_font_sizes/font_size = 30
 theme_override_styles/normal = SubResource("StyleBoxFlat_p2ndv")
 theme_override_styles/focus = SubResource("StyleBoxFlat_vr4ur")
-placeholder_text = "New name..."
+placeholder_text = "نام جدید…"
 
 [node name="SuggestPanel" type="PanelContainer" parent="." unique_id=1743844505]
 visible = false

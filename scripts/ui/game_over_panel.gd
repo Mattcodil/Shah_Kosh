@@ -31,6 +31,15 @@ const _COLOR_LOSER   := Color(0.90, 0.25, 0.25, 1.0)
 ##   player_names   [white_name, black_name]
 ##   white_time_str / black_time_str  Already-formatted time strings
 ##   white_avg_str  / black_avg_str   Already-formatted average move times
+const REASON_FA := {
+	"Checkmate": "کیش و مات",
+	"Surrender": "تسلیم",
+	"Time Expired": "پایان زمان",
+	"Opponent disconnected": "حریف ارتباط را قطع کرد",
+	"Pat (remíza)": "پات (مساوی)",
+	"Remíza": "مساوی",
+}
+
 func show_result(
 		winner_color: int,
 		reason: String,
@@ -60,7 +69,10 @@ func show_result(
 			_COLOR_WINNER if not white_wins else _COLOR_LOSER,
 		)
 
-	_reason_lbl.text = reason
+	var reason_text: String = REASON_FA.get(reason, reason)
+	if winner_color != -1:
+		reason_text += "\n" + "برنده: " + String(player_names[winner_color])
+	_reason_lbl.text = reason_text
 
 	_white_name_value.text = player_names[ChessEnums.PieceColor.WHITE]
 	_black_name_value.text = player_names[ChessEnums.PieceColor.BLACK]

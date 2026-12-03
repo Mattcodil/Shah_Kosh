@@ -65,8 +65,8 @@ static func format_time(ms: int) -> String:
 	var mins: int = int(secs / 60.0)
 	var sec_rem: int = secs % 60
 	if mins > 0:
-		return "%d:%02d" % [mins, sec_rem]
-	return "%d s" % secs
+		return FaText.digits("%d:%02d" % [mins, sec_rem])
+	return FaText.digits(secs) + " ثانیه"
 
 # ── SAN disambiguation ─────────────────────────────────────────────────────
 

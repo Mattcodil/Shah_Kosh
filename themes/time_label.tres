@@ -1,13 +1,13 @@
 [gd_resource type="Theme" format=3 uid="uid://dkuee5xxc60o7"]
 
-[ext_resource type="FontFile" uid="uid://bn1f5cgy4rauy" path="res://assets/fonts/Montserrat-Regular.ttf" id="1_yh32y"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoNastaliqUrdu.ttf" id="1_yh32y"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m2jvb"]
 content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
 content_margin_bottom = 4.0
-bg_color = Color(1, 1, 1, 0.75)
+bg_color = Color(0.9500, 0.8800, 0.7200, 0.75)
 draw_center = false
 border_width_left = 2
 border_width_top = 2

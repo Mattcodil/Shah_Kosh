@@ -20,6 +20,7 @@ const COLOR_BLACK := Color(0.20, 0.18, 0.15)
 @export var anim_walk:   String = "walk"
 @export var anim_attack: String = "attack"
 @export var anim_death:  String = "death"
+@export var anim_victory: String = "victory"
 
 ## Y-axis rotation offset (degrees) to align model's front with Godot's -Z axis.
 ## Blender exports typically have front = +Z in Godot, so 180 is the default.
@@ -36,6 +37,8 @@ const COLOR_BLACK := Color(0.20, 0.18, 0.15)
 
 # ── Movement config ────────────────────────────────────────────────────────
 const MOVE_SPEED          := 1.0   # units/sec while walking
+const ATTACK_PULLBACK     := 0.3   # how far a piece steps back after a kill (units)
+const TURN_RATE           := 9.0   # how fast a walking piece turns toward its path (1/sec, higher = snappier)
 const ATTACK_STOP_DIST    := 1.1   # stop this many units before target square centre
 const DEATH_FADE_DURATION := 0.5   # seconds for opacity to drop to 0
 const DEFAULT_OUTLINE_WIDTH := 0.5
@@ -54,8 +57,6 @@ const TRAIL_COLOR_SWORD   := Color(0.55, 0.88, 1.0, 1.0)  # light blue for sword
 const TRAIL_COLOR_KNIGHT  := Color(0.90, 0.90, 0.92, 1.0)  # light grey-white for jump
 const TRAIL_LIFETIME      := 0.4   # seconds each trail point lives before fading out
 # ── VFX scenes (preload → resources ready at game start, avoids in-game hitch) ──
-const _VFX_HIT_SCENE:    PackedScene = preload("res://scenes/effects/hit.tscn")
-const _VFX_IMPACT_SCENE: PackedScene = preload("res://scenes/effects/spell.tscn")
 # One-time flag: first BasePiece spawns both VFX off-screen so shaders compile before combat
 static var _vfx_warmed_up: bool = false
 static var _outline_shader: Shader = null
@@ -76,6 +77,7 @@ enum _State { IDLE, WALKING, ATTACKING, DYING }
 var _state: _State = _State.IDLE
 
 var _target_pos:     Vector3 = Vector3.ZERO
+var _walk_total:     float   = 1.0   # path length of the current walk, for easing
 var _attack_target:  BasePiece = null   # piece being attacked
 var _after_attack_pos: Vector3 = Vector3.ZERO  # where to walk after attack
 
@@ -231,7 +233,7 @@ func _on_attack_start() -> void:
 func _on_attack_hit() -> void:
 	# Spawn hit flash VFX at the target's position (sound embedded in hit.tscn)
 	if _attack_target != null and is_instance_valid(_attack_target):
-		_spawn_vfx(_VFX_HIT_SCENE, _attack_target.global_position + Vector3(0, 0.5, 0))
+		GunpowderSmoke.spawn(get_tree().root, _attack_target.global_position + Vector3(0, 0.5, 0), 0.45, true, 0)
 	# Brief camera shake on sword impact
 	var cam_node := get_tree().root.find_child("OrbitCamera", true, false)
 	if cam_node is OrbitCamera:
@@ -421,6 +423,13 @@ func _set_initial_facing() -> void:
 	_face_direction(fwd)
 
 ## Rotate piece to face a horizontal world direction.
+## Eased yaw toward a flat direction (same facing as _face_direction, but smooth).
+func _turn_towards(dir: Vector3, delta: float) -> void:
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
+	# yaw that makes local -Z point along flat, plus the model's forward offset
+	var target_yaw := atan2(-flat.x, -flat.z) + deg_to_rad(model_forward_deg)
+	rotation.y = lerp_angle(rotation.y, target_yaw, clampf(TURN_RATE * delta, 0.0, 1.0))
+
 func _face_direction(dir: Vector3) -> void:
 	if dir.length_squared() < 0.001:
 		return
@@ -452,6 +461,7 @@ func _set_material_color(node: Node, col: Color) -> void:
 ## Simple move to world position (no combat)
 func move_to(world_pos: Vector3) -> void:
 	_target_pos = world_pos
+	_walk_total = maxf(0.01, Vector3(world_pos - global_position).slide(Vector3.UP).length())
 	_state = _State.WALKING
 	_play(anim_walk)
 	_start_footsteps()
@@ -462,6 +472,7 @@ func attack_and_move_to(target: BasePiece, final_pos: Vector3) -> void:
 	_after_attack_pos = final_pos
 	_state = _State.WALKING
 	_target_pos = _calc_attack_stop_pos(target.global_position)
+	_walk_total = maxf(0.01, Vector3(_target_pos - global_position).slide(Vector3.UP).length())
 	_play(anim_walk)
 	_start_footsteps()
 
@@ -497,11 +508,15 @@ func _process_walk(delta: float) -> void:
 			_play(anim_idle)
 			emit_signal("move_finished")
 	else:
-		var step := MOVE_SPEED * delta
+		# Ease in at the start and out near the end, so pieces accelerate and settle
+		# instead of moving at one robotic speed.
+		var progress := 1.0 - clampf(dist / _walk_total, 0.0, 1.0)
+		var ease_k := smoothstep(0.0, 0.25, progress) * smoothstep(0.0, 0.25, 1.0 - progress)
+		var step := MOVE_SPEED * (0.4 + 0.6 * ease_k) * delta
 		global_position += diff.normalized() * min(step, dist)
-		# Face movement direction
+		# Turn smoothly toward the path rather than snapping to it
 		if diff.length_squared() > 0.001:
-			_face_direction(diff.normalized())
+			_turn_towards(diff.normalized(), delta)
 
 func _start_attack() -> void:
 	_stop_footsteps()
@@ -510,6 +525,10 @@ func _start_attack() -> void:
 	if _attack_target != null and is_instance_valid(_attack_target):
 		_face_direction(_attack_target.global_position - global_position)
 	_show_weapon()
+	# Direction away from the victim, used for the pull-back after the kill
+	var away := Vector3.ZERO
+	if _attack_target != null and is_instance_valid(_attack_target):
+		away = -Vector3(_attack_target.global_position - global_position).slide(Vector3.UP).normalized()
 	_play(anim_attack)
 	if piece_type != ChessEnums.PieceType.KNIGHT and _sfx != null:
 		_sfx.stream = _SFX_SWORD
@@ -532,6 +551,14 @@ func _start_attack() -> void:
 		return   # attacker was freed while waiting (e.g. game ended mid-attack)
 	_hide_weapon()
 	_attack_target = null
+	# Pull back a little after the kill, then walk to the final square as usual
+	if away != Vector3.ZERO:
+		var tw := create_tween()
+		tw.tween_property(self, "global_position", global_position + away * ATTACK_PULLBACK, 0.35) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		await tw.finished
+		if not is_inside_tree():
+			return
 	# Walk to final square
 	_state = _State.WALKING
 	_target_pos = _after_attack_pos
@@ -548,6 +575,13 @@ func _get_death_sound_delay() -> float:
 		ChessEnums.PieceType.KNIGHT: return 1.50
 		_:                           return 1.50   # PAWN + fallback
 
+## Winner's pose after the game ends. Does nothing while the piece is dying or
+## moving, so it never fights the walk or attack animations.
+func celebrate() -> void:
+	if _dying or _state != _State.IDLE:
+		return
+	_play(anim_victory)
+
 ## Trigger death sequence on this piece
 func die() -> void:
 	if _dying:
@@ -556,22 +590,25 @@ func die() -> void:
 	_play(anim_death)
 	# Schedule death sound at the correct moment inside the animation
 	var _sound_delay := _get_death_sound_delay()
-	get_tree().create_timer(_sound_delay).timeout.connect(func() -> void:
-		if not is_inside_tree():
-			return
-		var dtmp := AudioStreamPlayer.new()
-		dtmp.bus = "SFX"
-		get_tree().root.add_child(dtmp)
-		dtmp.stream = _SFX_DEATH
-		dtmp.volume_db = 1.0
-		dtmp.finished.connect(dtmp.queue_free)
-		dtmp.play()
-	)
+	get_tree().create_timer(_sound_delay).timeout.connect(_play_death_sound)
 	if _anim and _anim.has_animation(anim_death):
 		var dur := _anim.get_animation(anim_death).length
 		await get_tree().create_timer(dur).timeout
 	emit_signal("death_finished")
 	_start_fade()
+
+## Plays the death sound at the right moment in the animation. A method (not a
+## lambda), so it is dropped automatically if this piece is freed first.
+func _play_death_sound() -> void:
+	if not is_inside_tree():
+		return
+	var dtmp := AudioStreamPlayer.new()
+	dtmp.bus = "SFX"
+	get_tree().root.add_child(dtmp)
+	dtmp.stream = _SFX_DEATH
+	dtmp.volume_db = 1.0
+	dtmp.finished.connect(dtmp.queue_free)
+	dtmp.play()
 
 func _start_fade() -> void:
 	_stop_footsteps()
@@ -611,7 +648,7 @@ func _set_alpha_recursive(node: Node, alpha: float) -> void:
 
 func _spawn_death_particles() -> void:
 	var pos := global_position + Vector3(0, 0.5, 0)
-	_spawn_vfx(_VFX_IMPACT_SCENE, pos)
+	GunpowderSmoke.spawn(get_tree().root, pos, 0.7, true, 1)
 
 ## Instantiate a VFX scene into the root scene so its global_transform is unaffected
 ## by any parent node, then auto-free it after 4 seconds.
@@ -626,8 +663,7 @@ func _spawn_vfx(vfx_scene: PackedScene, world_pos: Vector3) -> void:
 ## Spawn both VFX far off-screen for 2 frames so the GPU compiles their shaders
 ## before the first combat encounter (eliminates the first-use freeze).
 func _prewarm_vfx() -> void:
-	await _prewarm_one(_VFX_HIT_SCENE)
-	await _prewarm_one(_VFX_IMPACT_SCENE)
+	pass   # smoke is built from plain particles; nothing to pre-compile
 
 func _prewarm_one(scene: PackedScene) -> void:
 	var vfx: Node3D = scene.instantiate() as Node3D

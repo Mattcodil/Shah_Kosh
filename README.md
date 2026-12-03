@@ -1,26 +1,20 @@
-# Duke's Gambit
+# شاه‌کُش (Shah-Kosh)
 
-An arcade-styled 3D chess game built in Godot, featuring animated piece combat, a native AI opponent, and a Java-inspired visual theme.
+شطرنج سه‌بعدی در فضای دربار قاجار. هر گرفتن مهره با یک دوئل تیراندازی اول‌شخص تعیین می‌شود:
+اگر مهاجم برنده شود مهرهٔ مدافع حذف می‌شود، و اگر ببازد نوبت او می‌سوزد.
+هر مهره سلاح مخصوص خود را دارد. بازی تماماً فارسی است (فونت نستعلیق نوتو).
 
-## Tech Stack
+## حالت‌های بازی
+- دو نفره (روی یک رایانه)
+- مقابل رایانه (مبتدی / چالشگر / استاد)
+- شبکهٔ محلی (LAN) با کابل یا مودم؛ پورت UDP ۲۴۶۸۰
 
-- Engine: Godot 4.6
-- Native AI: C++ via GDExtension
+## ساخت خروجی ویندوز
+1. Godot 4.6 و Export Templates آن را نصب کنید.
+2. پروژه را باز کنید: Project ← Export ← Windows Desktop.
+3. مسیر خروجی پیش‌فرض: `../export/ShahKosh/ShahKosh.exe` (فایل `.pck` کنار فایل اجرایی بماند).
+4. افزونهٔ هوش مصنوعی بومی (`native/dukes_ai`) باید برای ویندوز ساخته شده باشد؛ در غیر این‌صورت بازی از هوش مصنوعی داخلی GDScript استفاده می‌کند.
 
-## Project Structure
-
-- `scenes/` - main and supporting scenes (menu, gameplay, camera, pieces, effects)
-- `scripts/` - game logic (controllers, chess rules/system, UI, camera, piece behavior)
-- `assets/` - 3D models, textures, sounds, and VFX
-- `shaders/` - custom visual shaders (outline, highlight, shadows)
-- `addons/` - project add-ons and editor/runtime extensions
-- `native/` - native modules and integrations
-- `project.godot` - root Godot project configuration
-
-## Native AI Module
-
-- [dukes_ai](native/dukes_ai) - C++ chess AI module used by the game.
-
-## Author
-
-**0xM4R71N** — [github.com/0xMartin](https://github.com/0xMartin)"# Kill_King" 
+## اعتبار
+- فونت Noto Nastaliq Urdu با مجوز OFL (`assets/fonts/NotoNastaliqUrdu-OFL.txt`).
+- فونت Vazirmatn با مجوز OFL (`assets/fonts/Vazirmatn-OFL.txt`).

@@ -78,10 +78,119 @@ func _ready() -> void:
 	call_deferred("_fit_title_font_size")
 	_setup_online_menu()
 	_show_panel(_main_menu_panel)
-	# Online play is not offered in Shah-Kosh: drop its button once all setup has run.
-	var online_btn := get_node_or_null("MainPanel/MainVBox/OnlineBtn")
-	if online_btn != null:
-		online_btn.queue_free()
+	_setup_lan_menu()
+	_setup_info_panels()
+	_setup_shop_page()
+	_setup_profile_page()
+	DuelSettingsUI.build($MainPanel/SettingsVBox/SettingsScroll/SettingsContent as VBoxContainer)
+	DuelSettingsUI.arrange($MainPanel/SettingsVBox/SettingsScroll/SettingsContent as VBoxContainer)
+	QajarMenuTheme.apply_rtl(self)
+
+# ── LAN (cable / modem) play ────────────────────────────────────────────
+var _lan_menu: LanMenu = null
+
+## The old "Online" button becomes the LAN button (the internet server is not used).
+func _setup_lan_menu() -> void:
+	_lan_menu = LanMenu.new()
+	_lan_menu.setup(self, _main_panel, func() -> void: _show_panel(_main_menu_panel), _start_lan_game)
+	var btn := get_node_or_null("MainPanel/MainVBox/OnlineBtn") as Button
+	if btn == null:
+		return
+	for conn in btn.pressed.get_connections():
+		btn.pressed.disconnect(conn["callable"])
+	btn.pressed.connect(func() -> void: _show_panel(_lan_menu.panel))
+
+# ── Help / About pages ──────────────────────────────────────────────────
+var _help_panel: Control = null
+var _about_panel: Control = null
+const _SHOP_PAGE_SCRIPT := preload("res://scripts/ui/qajar_shop_page.gd")
+var _shop_page = null
+const _PROFILE_PAGE_SCRIPT := preload("res://scripts/ui/qajar_profile_page.gd")
+var _profile_page = null
+
+func _setup_info_panels() -> void:
+	var back := func() -> void: _show_panel(_main_menu_panel)
+	_help_panel = InfoPanels.make(_main_panel, InfoPanels.HELP_TEXT, back)
+	_about_panel = InfoPanels.make(_main_panel, InfoPanels.ABOUT_TEXT, back)
+	var grid := _main_menu_panel
+	var quit := grid.get_node_or_null("QuitBtn")
+	var template := grid.get_node_or_null("StatsBtn") as Button
+	if template == null:
+		return
+	for entry in [["HelpBtn", "  راهنما", _help_panel], ["AboutBtn", "  درباره", _about_panel]]:
+		var b := template.duplicate() as Button
+		b.name = entry[0]
+		b.text = entry[1]
+		for conn in b.pressed.get_connections():
+			b.pressed.disconnect(conn["callable"])
+		var target: Control = entry[2]
+		b.pressed.connect(func() -> void: _show_panel(target))
+		grid.add_child(b)
+		if quit != null:
+			grid.move_child(b, quit.get_index())
+		# keep the same look as the other (restyled) buttons
+		if template.has_theme_font_override("font"):
+			b.add_theme_font_override("font", template.get_theme_font("font"))
+
+## "فروشگاه" page + its menu button (a copy of the stats button, like the help and about buttons).
+func _setup_shop_page() -> void:
+	_shop_page = _SHOP_PAGE_SCRIPT.new()
+	_main_panel.add_child(_shop_page)
+	_shop_page.setup(func() -> void: _show_panel(_main_menu_panel))
+	var grid := _main_menu_panel
+	var quit := grid.get_node_or_null("QuitBtn")
+	var template := grid.get_node_or_null("StatsBtn") as Button
+	if template != null:
+		var b := template.duplicate() as Button
+		b.name = "ShopBtn"
+		b.text = "  فروشگاه"
+		for conn in b.pressed.get_connections():
+			b.pressed.disconnect(conn["callable"])
+		b.pressed.connect(func() -> void: _show_panel(_shop_page))
+		grid.add_child(b)
+		if quit != null:
+			grid.move_child(b, quit.get_index())
+	# Nine buttons now: keep them short enough to fit the screen.
+	for c in grid.get_children():
+		if c is Button:
+			(c as Button).custom_minimum_size.y = 70.0
+
+## "پروفایل" page + its menu button. Runs last, so it also sets the final button height.
+func _setup_profile_page() -> void:
+	_profile_page = _PROFILE_PAGE_SCRIPT.new()
+	_main_panel.add_child(_profile_page)
+	_profile_page.setup(func() -> void: _show_panel(_main_menu_panel))
+	var grid := _main_menu_panel
+	var quit := grid.get_node_or_null("QuitBtn")
+	var template := grid.get_node_or_null("StatsBtn") as Button
+	if template != null:
+		var b := template.duplicate() as Button
+		b.name = "ProfileBtn"
+		b.text = "  پروفایل"
+		for conn in b.pressed.get_connections():
+			b.pressed.disconnect(conn["callable"])
+		b.pressed.connect(func() -> void: _show_panel(_profile_page))
+		grid.add_child(b)
+		if quit != null:
+			grid.move_child(b, quit.get_index())
+	# Ten buttons now: a shorter height keeps the whole column on screen.
+	grid.add_theme_constant_override("separation", 6)
+	for c in grid.get_children():
+		if c is Button:
+			(c as Button).custom_minimum_size.y = 64.0
+
+func _start_lan_game(white_name: String, black_name: String, my_color: int) -> void:
+	hide()
+	var pack := load("res://scenes/game.tscn") as PackedScene
+	var game_scene := pack.instantiate() as GameController
+	if game_scene == null:
+		push_error("MainMenu: game scene root is not GameController")
+		return
+	get_tree().root.add_child(game_scene)
+	game_scene.setup(white_name, black_name, false, false, 2, 0)
+	game_scene.setup_lan(white_name, black_name, my_color)
+	game_scene.start_game()
+	queue_free()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -94,7 +203,9 @@ func _apply_version_label() -> void:
 	if lbl == null:
 		return
 	var v := str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
-	lbl.text = "Created by: 0xM4R71N  |  Version: %s" % v
+	lbl.text = "شاه‌کُش  |  نسخهٔ %s" % FaText.digits(FaText.decimal(v))
+	lbl.text_direction = Control.TEXT_DIRECTION_RTL
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 func _fit_title_font_size() -> void:
 	if _title_label == null:
@@ -125,7 +236,7 @@ func _fit_title_font_size() -> void:
 		else:
 			high = mid - 1
 
-	_title_label.add_theme_font_size_override("font_size", best)
+	_title_label.add_theme_font_size_override("font_size", int(best * 0.8))
 
 func _setup_signals() -> void:
 	$MainPanel/MainVBox/PvPBtn.pressed.connect(_open_pvp_menu)
@@ -141,6 +252,7 @@ func _setup_signals() -> void:
 
 	$MainPanel/StatsVBox/BackBtn.pressed.connect(   func(): _show_panel(_main_menu_panel))
 	$MainPanel/SettingsVBox/BackBtn.pressed.connect(func(): _show_panel(_main_menu_panel))
+	_style_back_buttons()
 
 	_pan_sens_slider.value_changed.connect(_on_pan_sens_changed)
 	_tilt_sens_slider.value_changed.connect(_on_tilt_sens_changed)
@@ -165,11 +277,11 @@ func _populate_time_options(option_btn: OptionButton) -> void:
 	if option_btn == null:
 		return
 	option_btn.clear()
-	option_btn.add_item("No limit",  0)
-	option_btn.add_item("3 min",     3 * 60 * 1000)
-	option_btn.add_item("5 min",     5 * 60 * 1000)
-	option_btn.add_item("10 min",   10 * 60 * 1000)
-	option_btn.add_item("15 min",   15 * 60 * 1000)
+	option_btn.add_item("بدون محدودیت", 0)
+	option_btn.add_item("۳ دقیقه", 3 * 60 * 1000)
+	option_btn.add_item("۵ دقیقه", 5 * 60 * 1000)
+	option_btn.add_item("۱۰ دقیقه", 10 * 60 * 1000)
+	option_btn.add_item("۱۵ دقیقه", 15 * 60 * 1000)
 	option_btn.select(3)
 
 # ── Panel navigation ────────────────────────────────────────────────
@@ -184,6 +296,16 @@ func _show_panel(panel: Control) -> void:
 		for op in _online_menu.panels():
 			if op != null:
 				op.visible = (op == panel)
+	if _lan_menu != null and _lan_menu.panel != null:
+		_lan_menu.panel.visible = (panel == _lan_menu.panel)
+	if _help_panel != null:
+		_help_panel.visible = (panel == _help_panel)
+	if _about_panel != null:
+		_about_panel.visible = (panel == _about_panel)
+	if _shop_page != null:
+		_shop_page.visible = (panel == _shop_page)
+	if _profile_page != null:
+		_profile_page.visible = (panel == _profile_page)
 
 # ── Online integration ───────────────────────────────────────────
 func _setup_online_menu() -> void:
@@ -313,7 +435,7 @@ func _on_pvai_start_pressed() -> void:
 		return
 
 	var player_name: String = _nick_get_value(_pvai_player_input)
-	var ai_name := "Duke's AI"
+	var ai_name := "رایانه"
 	if _save and not _save.player_exists(player_name):
 		_save.create_player(player_name)
 
@@ -363,24 +485,24 @@ func _update_pvai_validation() -> void:
 func _pvp_dialog_error() -> String:
 	var p1: String = _nick_get_value(_pvp_p1_input)
 	if p1.is_empty():
-		return "Enter the white player's name"
+		return "نام بازیکن سفید را وارد کنید"
 	if _is_ai_reserved_name(p1):
-		return "Nickname '%s' is not allowed for a human player" % p1
+		return "نام «%s» برای بازیکن انسانی مجاز نیست" % p1
 	var p2: String = _nick_get_value(_pvp_p2_input)
 	if p2.is_empty():
-		return "Enter the black player's name"
+		return "نام بازیکن سیاه را وارد کنید"
 	if _is_ai_reserved_name(p2):
-		return "Nickname '%s' is not allowed for a human player" % p2
+		return "نام «%s» برای بازیکن انسانی مجاز نیست" % p2
 	if p1.to_lower() == p2.to_lower():
-		return "Selected players must have different names"
+		return "نام دو بازیکن باید متفاوت باشد"
 	return ""
 
 func _pvai_dialog_error() -> String:
 	var p1: String = _nick_get_value(_pvai_player_input)
 	if p1.is_empty():
-		return "Enter your name"
+		return "نام خود را وارد کنید"
 	if _is_ai_reserved_name(p1):
-		return "Nickname '%s' is not allowed for a human player" % p1
+		return "نام «%s» برای بازیکن انسانی مجاز نیست" % p1
 	return ""
 
 func _is_ai_reserved_name(candidate_name: String) -> bool:
@@ -390,7 +512,9 @@ func _is_ai_reserved_name(candidate_name: String) -> bool:
 		or normalized == "bot" \
 		or normalized == "duke's ai" \
 		or normalized == "dukes ai" \
-		or normalized == "duke ai"
+		or normalized == "duke ai" \
+		or normalized == "رایانه" \
+		or normalized == "simple ai"
 
 func _nick_set_profiles(input_node: Node, profiles: Array[Dictionary]) -> void:
 	if input_node != null and input_node.has_method("set_profiles"):
@@ -439,14 +563,18 @@ func _populate_stats() -> void:
 	for key: String in _save.get_all_player_names():
 		var p: Dictionary = _save.get_player(key)
 		var avg_ms: float = _save.average_move_time_ms(key)
-		var avg_s: String = "%.1fs" % (avg_ms / 1000.0) if avg_ms > 0 else "-"
-		_stats_table.add_child(_make_stats_cell(str(p["name"]), HORIZONTAL_ALIGNMENT_LEFT))
-		_stats_table.add_child(_make_stats_cell(str(int(p["elo"]))))
-		_stats_table.add_child(_make_stats_cell(str(int(p["wins"]))))
-		_stats_table.add_child(_make_stats_cell(str(int(p["losses"]))))
-		_stats_table.add_child(_make_stats_cell(str(int(p["draws"]))))
+		var avg_s: String = FaText.decimal("%.1f" % (avg_ms / 1000.0)) + " ثانیه" if avg_ms > 0 else "-"
+		_stats_table.add_child(_make_stats_cell(_display_name(str(p["name"])), HORIZONTAL_ALIGNMENT_RIGHT))
+		_stats_table.add_child(_make_stats_cell(FaText.digits(int(p["elo"]))))
+		_stats_table.add_child(_make_stats_cell(FaText.digits(int(p["wins"]))))
+		_stats_table.add_child(_make_stats_cell(FaText.digits(int(p["losses"]))))
+		_stats_table.add_child(_make_stats_cell(FaText.digits(int(p["draws"]))))
 		_stats_table.add_child(_make_stats_cell(avg_s))
-		_stats_table.add_child(_make_stats_cell(str(int(p["games_played"]))))
+		_stats_table.add_child(_make_stats_cell(FaText.digits(int(p["games_played"]))))
+
+## Old saves may still hold the former English computer name.
+func _display_name(n: String) -> String:
+	return FaText.AI_NAME if n == "Simple AI" else n
 
 func _make_stats_cell(text: String,
 		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -458,13 +586,48 @@ func _make_stats_cell(text: String,
 	return lbl
 
 # ── Settings ───────────────────────────────────────────────────────────────
+## Every "بازگشت" button in the menu gets one compact, gold-outlined style that
+## stays inside its panel, instead of the full-width bar from the button theme.
+func _style_back_buttons() -> void:
+	var stack: Array[Node] = [$MainPanel]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Button and n.name == "BackBtn":
+			_apply_back_style(n as Button)
+		stack.append_array(n.get_children())
+
+func _apply_back_style(b: Button) -> void:
+	var gold := Color(0.91, 0.77, 0.42)
+	b.custom_minimum_size = Vector2(240, 52)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var fills := {
+		"normal": Color(0.05, 0.10, 0.13, 0.55),
+		"hover": Color(0.10, 0.20, 0.25, 0.75),
+		"pressed": Color(0.03, 0.06, 0.08, 0.85),
+		"focus": Color(0.05, 0.10, 0.13, 0.55),
+	}
+	for state in fills:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = fills[state]
+		sb.border_color = gold
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Color(0.96, 0.91, 0.78))
+	b.add_theme_color_override("font_hover_color", gold)
+	b.add_theme_color_override("font_pressed_color", gold)
+	b.add_theme_font_size_override("font_size", 26)
+
 func _show_settings() -> void:
 	var cam_cfg: Node = get_node_or_null("/root/CameraConfig")
 	if cam_cfg:
 		_pan_sens_slider.value  = cam_cfg.pan_sensitivity
-		_pan_sens_value_label.text = "%d" % cam_cfg.pan_sensitivity
+		_pan_sens_value_label.text = FaText.digits(cam_cfg.pan_sensitivity)
 		_tilt_sens_slider.value = cam_cfg.tilt_sensitivity
-		_tilt_sens_value_label.text = "%d" % cam_cfg.tilt_sensitivity
+		_tilt_sens_value_label.text = FaText.digits(cam_cfg.tilt_sensitivity)
 		_kill_cam_check.button_pressed = cam_cfg.kill_cam_enabled
 		if _vfx_check:
 			_vfx_check.button_pressed = cam_cfg.get("vfx_enabled") != false
@@ -479,10 +642,11 @@ func _show_settings() -> void:
 		var sv: int = int(cam_cfg.get("sfx_volume"))
 		if _music_vol_slider:
 			_music_vol_slider.set_value_no_signal(mv)
-			_music_vol_value_label.text = "%d%%" % mv
+			_music_vol_value_label.text = FaText.digits("%d%%" % mv)
 		if _sfx_vol_slider:
 			_sfx_vol_slider.set_value_no_signal(sv)
-			_sfx_vol_value_label.text = "%d%%" % sv
+			_sfx_vol_value_label.text = FaText.digits("%d%%" % sv)
+	_ensure_settings_tail()
 	_show_panel(_settings_panel)
 
 
@@ -501,16 +665,16 @@ func _setup_pvai_controls() -> void:
 			init_ai = clampi(int(ai_strength_val), 1, 3)
 
 	_pvai_ai_option.clear()
-	_pvai_ai_option.add_item("Casual", 1)
-	_pvai_ai_option.add_item("Challenger", 2)
-	_pvai_ai_option.add_item("Master", 3)
+	_pvai_ai_option.add_item("مبتدی", 1)
+	_pvai_ai_option.add_item("چالشگر", 2)
+	_pvai_ai_option.add_item("استاد", 3)
 	_pvai_ai_option.select(init_ai - 1)
 	_on_ai_difficulty_selected(init_ai - 1)
 
 	_pvai_color_opt.clear()
-	_pvai_color_opt.add_item("White",  ChessEnums.PieceColor.WHITE)
-	_pvai_color_opt.add_item("Black",  ChessEnums.PieceColor.BLACK)
-	_pvai_color_opt.add_item("Random", 2)
+	_pvai_color_opt.add_item("سفید", ChessEnums.PieceColor.WHITE)
+	_pvai_color_opt.add_item("سیاه", ChessEnums.PieceColor.BLACK)
+	_pvai_color_opt.add_item("تصادفی", 2)
 
 	var stored_color: int = ChessEnums.PieceColor.WHITE
 	if cam_cfg:
@@ -533,14 +697,14 @@ func _on_player_color_selected(index: int) -> void:
 		cam_cfg.save_config()
 
 func _on_pan_sens_changed(value: float) -> void:
-	_pan_sens_value_label.text = "%d" % int(value)
+	_pan_sens_value_label.text = FaText.digits(int(value))
 	var cam_cfg: Node = get_node_or_null("/root/CameraConfig")
 	if cam_cfg:
 		cam_cfg.pan_sensitivity = int(value)
 		cam_cfg.save_config()
 
 func _on_tilt_sens_changed(value: float) -> void:
-	_tilt_sens_value_label.text = "%d" % int(value)
+	_tilt_sens_value_label.text = FaText.digits(int(value))
 	var cam_cfg: Node = get_node_or_null("/root/CameraConfig")
 	if cam_cfg:
 		cam_cfg.tilt_sensitivity = int(value)
@@ -565,8 +729,8 @@ func _setup_settings_extra() -> void:
 	var init_sv: int = int(cam_cfg.get("sfx_volume"))   if cam_cfg else 100
 	_music_vol_slider.set_value_no_signal(init_mv)
 	_sfx_vol_slider.set_value_no_signal(init_sv)
-	_music_vol_value_label.text = "%d%%" % init_mv
-	_sfx_vol_value_label.text = "%d%%" % init_sv
+	_music_vol_value_label.text = FaText.digits("%d%%" % init_mv)
+	_sfx_vol_value_label.text = FaText.digits("%d%%" % init_sv)
 	if _load_replay_btn != null:
 		_load_replay_btn.pressed.connect(_on_load_replay_pressed)
 		_load_replay_btn.pressed.connect(_play_menu_click)
@@ -593,7 +757,7 @@ func _on_notation_highlight_toggled(pressed: bool) -> void:
 func _on_music_vol_changed(value: float) -> void:
 	var pct := int(value)
 	if _music_vol_value_label:
-		_music_vol_value_label.text = "%d%%" % pct
+		_music_vol_value_label.text = FaText.digits("%d%%" % pct)
 	MusicManager.set_music_volume(pct)
 	var cam_cfg: Node = get_node_or_null("/root/CameraConfig")
 	if cam_cfg:
@@ -603,7 +767,7 @@ func _on_music_vol_changed(value: float) -> void:
 func _on_sfx_vol_changed(value: float) -> void:
 	var pct := int(value)
 	if _sfx_vol_value_label:
-		_sfx_vol_value_label.text = "%d%%" % pct
+		_sfx_vol_value_label.text = FaText.digits("%d%%" % pct)
 	MusicManager.set_sfx_volume(pct)
 	var cam_cfg: Node = get_node_or_null("/root/CameraConfig")
 	if cam_cfg:
@@ -647,7 +811,7 @@ func _on_load_replay_pressed() -> void:
 	var dialog := FileDialog.new()
 	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
-	dialog.filters = PackedStringArray(["*.csv ; CSV History Files"])
+	dialog.filters = PackedStringArray(["*.csv ; فایل‌های تاریخچهٔ CSV"])
 	dialog.min_size = Vector2i(640, 480)
 
 	var base_dir: String
@@ -765,3 +929,19 @@ func _launch_replay(replay_data: Dictionary) -> void:
 	game_scene.setup_replay(white_name, black_name, moves_data)
 	game_scene.start_game()
 	queue_free()
+
+## Keeps a spacer as the last row of the settings list, so the final toggles can
+## scroll clear of the Back button pinned below the scroll area.
+func _ensure_settings_tail() -> void:
+	var content := get_node_or_null("MainPanel/SettingsVBox/SettingsScroll/SettingsContent") as VBoxContainer
+	if content == null:
+		return
+	var tail := content.get_node_or_null("SettingsTail") as Control
+	if tail == null:
+		tail = Control.new()
+		tail.name = "SettingsTail"
+		tail.custom_minimum_size = Vector2(0, 48)
+		tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(tail)
+	else:
+		content.move_child(tail, content.get_child_count() - 1)

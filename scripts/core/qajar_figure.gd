@@ -10,7 +10,6 @@
 ##
 ## Armies: white = "Turquoise army" (فیروزه), black = "Lacquer army" (لاکی).
 
-class_name QajarFigure
 extends Node3D
 
 const TURQUOISE      := Color(0.08, 0.66, 0.68)

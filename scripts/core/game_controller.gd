@@ -19,7 +19,7 @@ extends Node3D
 ## attacker loses, nothing moves and the attacker's turn is burned.
 ## Not used online, in replays, or on mobile (no touch controls).
 @export var fps_duels_enabled: bool = true
-## Qajar-themed, code-built pieces (turquoise vs lacquer army). Off = original Duke models.
+## Qajar-themed, code-built pieces (turquoise vs lacquer army). Off = original models.
 @export var qajar_pieces_enabled: bool = true
 
 ## Far away from the chess board so the arena never overlaps it.
@@ -29,7 +29,6 @@ const _FPS_ARENA_ORIGIN := Vector3(4000.0, 0.0, 4000.0)
 @onready var _camera:  OrbitCamera = get_node(camera_node)
 @onready var _pieces:  Node3D      = get_node(pieces_root)
 @onready var _ui:      Control     = get_node(ui_root)
-@onready var _terrain: Node3D      = get_node_or_null("Terrain")
 @onready var _board_notation: Node3D = get_node_or_null("BoardNotation")
 @onready var _world_env: WorldEnvironment = get_node_or_null("WorldEnvironment")
 @onready var _material_pressure_fx: Node = get_node_or_null("MaterialPressureFX")
@@ -43,7 +42,6 @@ var _piece_scenes: Dictionary = {}   # PieceType -> PackedScene
 
 # ── Constants ──────────────────────────────────────────────────────────────
 # Promotion VFX and game-over panel icons.
-const _PROMO_VFX_IMPACT_SCENE: PackedScene = preload("res://scenes/effects/spell.tscn")
 
 # ── Signals ────────────────────────────────────────────────────────────────
 signal game_over(winner_color: int, reason: int)   # reason = ChessEnums.GameState
@@ -74,6 +72,10 @@ var _ai_difficulty_label: String = ""  # e.g. "Casual", "Challenger", "Master"
 # Online mode (server is the authority for move legality and game-over).
 var _online_mode: bool = false
 var _my_online_color: int = -1   # local player's color when online; -1 = none
+# LAN mode (two machines on one network, see scripts/lan/lan_session.gd)
+var _lan_mode: bool = false
+var _my_lan_color: int = -1
+var _lan_session: Node = null
 
 # Replay mode.
 var _replay_mode: bool = false
@@ -139,11 +141,16 @@ func _process(_delta: float) -> void:
 		_hud.update_timer(inactive, _move_times_ms[inactive])
 
 func _ready() -> void:
-	if _terrain != null and _board != null:
-		# Keep authored Y/Z so terrain can be fine-tuned manually in game.tscn.
-		var bc := _board.board_center()
-		var p := _terrain.global_position
-		_terrain.global_position = Vector3(bc.x, p.y, p.z)
+	# Qajar courtyard around the board (code-built, replaces the old terrain model).
+	var env_node := QajarEnvironment.new()
+	add_child(env_node)
+	if _board != null:
+		env_node.position = Vector3(_board.board_center().x, 0.0, _board.board_center().z)
+	var _we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var _sun := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+	var _cc: Node = get_node_or_null("/root/CameraConfig")
+	if _we != null and _sun != null:
+		env_node.bind_lighting(_sun, _we.environment, int(_cc.get("courtyard_time")) if _cc != null else 0)
 	_setup_piece_scenes()
 	_hud = _ui.get_node_or_null("TopBar")
 	_sfx_select = AudioStreamPlayer.new()
@@ -191,6 +198,7 @@ func _on_dynamic_music_preset_changed(preset: String) -> void:
 func setup_online(white_name: String, black_name: String,
 			your_color: int, time_control_ms: int,
 			white_elo: int = 1200, black_elo: int = 1200) -> void:
+	_sync_duel_setting()
 	_online_mode = true
 	_my_online_color = your_color
 	_player_names[ChessEnums.PieceColor.WHITE] = white_name
@@ -229,10 +237,104 @@ func setup_online(white_name: String, black_name: String,
 		if not oc.server_error.is_connected(_on_server_error_online):
 			oc.server_error.connect(_on_server_error_online)
 
+## LAN mode: local human for `my_color`, passive remote opponent. Call after setup().
+func setup_lan(white_name: String, black_name: String, my_color: int) -> void:
+	_sync_duel_setting()
+	_lan_mode = true
+	_my_lan_color = my_color
+	_player_names[ChessEnums.PieceColor.WHITE] = white_name
+	_player_names[ChessEnums.PieceColor.BLACK] = black_name
+	_time_control_ms = 0
+	_is_player_vs_ai = false
+	_ai_color = -1
+	_ai_difficulty_label = ""
+	_controllers.clear()
+	for color in [ChessEnums.PieceColor.WHITE, ChessEnums.PieceColor.BLACK]:
+		var ctrl: PlayerController
+		if color == my_color:
+			var human := HumanController.new()
+			human.color = color
+			human.player_name = _player_names[color]
+			ctrl = human
+		else:
+			var remote: PlayerController = _RemoteControllerScript.new()
+			remote.color = color
+			remote.player_name = _player_names[color]
+			ctrl = remote
+		ctrl.move_chosen.connect(_on_local_move_chosen)
+		_controllers.append(ctrl)
+	_lan_session = get_node_or_null("/root/LanSession")
+	if _lan_session != null:
+		_lan_session.move_received.connect(_on_lan_move)
+		_lan_session.surrender_received.connect(_on_lan_surrender)
+		_lan_session.peer_left.connect(_on_lan_peer_left)
+		var extras := LanExtras.new()
+		extras.name = "LanExtras"
+		add_child(extras)
+		extras.attach(self, _lan_session)
+
+## The opponent's move arrives over the network (applied once it is their turn
+## and our own animations have finished).
+func _on_lan_move(uci: String) -> void:
+	var parsed := GameUtils.parse_uci(uci)
+	if parsed.is_empty():
+		return
+	while _busy and not _game_over_shown and is_inside_tree():
+		await get_tree().process_frame
+	if _game_over_shown or _chess == null or not is_inside_tree():
+		return
+	var mv := _resolve_legal_move(parsed["from"], parsed["to"], int(parsed["promotion"]))
+	if mv == null:
+		push_warning("LAN: illegal move received: " + uci)
+		return
+	_on_move_chosen(mv)
+
+func _on_lan_surrender() -> void:
+	if _game_over_shown or _chess == null:
+		return
+	_game_over_shown = true
+	_busy = true
+	MusicManager.reset_dynamic_music()
+	var loser := 1 - _my_lan_color
+	emit_signal("game_over", _my_lan_color, ChessEnums.GameState.CHECKMATE)
+	_show_game_over(_my_lan_color, "Surrender")
+	_start_defeat_sequence(loser)
+
+func _on_lan_peer_left() -> void:
+	if _game_over_shown:
+		return
+	_game_over_shown = true
+	_busy = true
+	MusicManager.reset_dynamic_music()
+	emit_signal("game_over", _my_lan_color, ChessEnums.GameState.CHECKMATE)
+	_show_game_over(_my_lan_color, "Opponent disconnected")
+
+var _keep_lan_session: bool = false
+
+## Rematch: build a fresh game scene on the same connection (colours already swapped).
+func restart_lan_match(white_name: String, black_name: String, my_color: int) -> void:
+	var pack := load("res://scenes/game.tscn") as PackedScene
+	var game_scene := pack.instantiate() as GameController
+	if game_scene == null:
+		return
+	_keep_lan_session = true
+	get_tree().root.add_child(game_scene)
+	game_scene.setup(white_name, black_name, false, false, 2, 0)
+	game_scene.setup_lan(white_name, black_name, my_color)
+	game_scene.start_game()
+	queue_free()
+
+func _exit_tree() -> void:
+	if _keep_lan_session:
+		return
+	if _lan_mode and _lan_session != null and is_instance_valid(_lan_session):
+		_lan_session.queue_free()
+
 ## Called from MainMenu before adding this node to the scene tree.
 func setup(p1_name: String, p2_name: String,
 		   white_is_ai: bool, black_is_ai: bool, ai_strength: int,
 		   time_control_ms: int = 0) -> void:
+	_sync_duel_setting()
 	_player_names[ChessEnums.PieceColor.WHITE] = p1_name
 	_player_names[ChessEnums.PieceColor.BLACK] = p2_name
 	_time_control_ms = time_control_ms
@@ -264,9 +366,10 @@ func setup(p1_name: String, p2_name: String,
 			# Set AI difficulty (map 1-3 to difficulty levels)
 			var difficulty := maxi(1, mini(3, ai_strength))
 			ai.difficulty = difficulty
+			ai.duel_aware = fps_duels_enabled and not OS.has_feature("mobile")
 			ctrl = ai
 			if not ai._native_available:
-				_player_names[color] = "Simple AI"
+				_player_names[color] = FaText.AI_NAME
 			ai.player_name = _player_names[color]
 		else:
 			var human := HumanController.new()
@@ -383,6 +486,7 @@ func _run_replay() -> void:
 		queue_free()
 
 func start_game() -> void:
+	_sync_duel_setting()
 	_chess = ChessBoardState.new()
 	_chess.pawn_promotion_required.connect(_on_promotion_required)
 	MusicManager.play_game_music(_online_mode)
@@ -416,9 +520,14 @@ func start_game() -> void:
 		if _hud.has_method("reset_move_history"):
 			_hud.call("reset_move_history")
 		# Show eval label only for AI players.
+		# The AI score pill is hidden for now (it did not help play); the HUD code stays.
 		if _hud.has_method("show_ai_eval"):
 			for _c in [ChessEnums.PieceColor.WHITE, ChessEnums.PieceColor.BLACK]:
-				_hud.call("show_ai_eval", _c, _controllers[_c] is AIController)
+				_hud.call("show_ai_eval", _c, false)
+	if not _replay_mode and not _online_mode:
+		await CourtInterlude.play(self)
+	if not _replay_mode and not _online_mode and not _lan_mode:
+		await FirstRunTutorial.maybe_show(self)
 	await _intro_animator.play(self)
 	# In online mode, hold the clock until both clients have finished loading.
 	# Server only arms the chess clock once it receives C_CLIENT_READY from both
@@ -430,6 +539,8 @@ func start_game() -> void:
 	var initial_camera_color: int = ChessEnums.PieceColor.WHITE
 	if _online_mode and _my_online_color != -1:
 		initial_camera_color = _my_online_color
+	elif _lan_mode and _my_lan_color != -1:
+		initial_camera_color = _my_lan_color
 	elif _is_player_vs_ai:
 		initial_camera_color = _human_player_color()
 	_camera.snap_to_player(initial_camera_color)
@@ -487,6 +598,8 @@ func _spawn_all_pieces() -> void:
 			_spawn_piece(Vector2i(c, r), pd["type"], pd["color"])
 
 func _spawn_piece(sq: Vector2i, type: int, color: int) -> BasePiece:
+	# Which army the local player controls decides whose king wears the chosen shah.
+	QajarShahs.player_is_white = _my_side_color() == ChessEnums.PieceColor.WHITE
 	if not _piece_scenes.has(type):
 		push_error("GameController: no scene for piece type %d" % type)
 		return null
@@ -556,7 +669,7 @@ func _start_turn() -> void:
 	# Never show these boxes during replay — the ReplayBox already fills that slot.
 	if ctrl.is_ai and not _replay_mode and _ui != null:
 		var game_ui = _ui as Control
-		if _online_mode:
+		if _online_mode or _lan_mode:
 			if game_ui.has_method("show_opponent_turn"):
 				game_ui.show_opponent_turn()
 		else:
@@ -575,6 +688,17 @@ func is_human_turn() -> bool:
 	var ctrl: PlayerController = _controllers[color] as PlayerController
 	return ctrl != null and not ctrl.is_ai
 
+## Colour the local player controls: online/LAN seat, else the human in a
+## player-vs-AI game, else white (pvp on one screen).
+func _my_side_color() -> int:
+	if _online_mode and _my_online_color != -1:
+		return _my_online_color
+	if _lan_mode and _my_lan_color != -1:
+		return _my_lan_color
+	if _is_player_vs_ai:
+		return _human_player_color()
+	return ChessEnums.PieceColor.WHITE
+
 func _human_player_color() -> int:
 	for color in [ChessEnums.PieceColor.WHITE, ChessEnums.PieceColor.BLACK]:
 		var ctrl: PlayerController = _controllers[color] as PlayerController
@@ -584,9 +708,9 @@ func _human_player_color() -> int:
 
 func _difficulty_label(diff: int) -> String:
 	match diff:
-		1: return "Casual"
-		2: return "Challenger"
-		3: return "Master"
+		1: return FaText.ai_level(1)
+		2: return FaText.ai_level(2)
+		3: return FaText.ai_level(3)
 		_: return ""
 
 func can_surrender() -> bool:
@@ -594,8 +718,8 @@ func can_surrender() -> bool:
 		return false
 	if _game_over_shown or _chess == null:
 		return false
-	if _online_mode:
-		return true  # can resign at any point in an online game
+	if _online_mode or _lan_mode:
+		return true  # can resign at any point in an online / LAN game
 	if _is_player_vs_ai:
 		return is_human_turn()
 	return true
@@ -663,7 +787,9 @@ func surrender() -> void:
 	_game_over_shown = true
 	_busy = true
 	MusicManager.reset_dynamic_music()
-	var surrendering := _chess.active_color
+	if _lan_mode and _lan_session != null:
+		_lan_session.send_surrender()
+	var surrendering := _my_lan_color if _lan_mode else _chess.active_color
 	var winner := 1 - surrendering
 	emit_signal("game_over", winner, ChessEnums.GameState.CHECKMATE)
 	_show_game_over(winner, "Surrender")
@@ -674,6 +800,10 @@ func surrender() -> void:
 ## In offline play it applies directly; in online play it routes the move to
 ## the server and waits for the authoritative `move_applied` event.
 func _on_local_move_chosen(mv: ChessMove) -> void:
+	if _lan_mode and _lan_session != null:
+		_lan_session.send_move(GameUtils.move_to_uci(mv))
+		_on_move_chosen(mv)
+		return
 	if _online_mode:
 		var oc := get_node_or_null("/root/OnlineClient")
 		if oc == null:
@@ -808,7 +938,7 @@ func _on_move_chosen(mv: ChessMove) -> void:
 	var _next_state := _chess.get_game_state()
 	var _is_checkmate := _next_state == ChessEnums.GameState.CHECKMATE
 	if not _is_checkmate:
-		if _online_mode or _is_player_vs_ai:
+		if _online_mode or _lan_mode or _is_player_vs_ai:
 			# Stay on the local player's perspective; restore after kill cam.
 			if _use_kill_cam:
 				_camera.restore_pre_kill_cam_view()
@@ -825,9 +955,17 @@ func _on_move_chosen(mv: ChessMove) -> void:
 	_start_turn()
 
 # ── FPS duels ──────────────────────────────────────────────────────────────
+## Reads the "duels on/off" choice from the settings (plain chess when off).
+func _sync_duel_setting() -> void:
+	var cc: Node = get_node_or_null("/root/CameraConfig")
+	if cc != null:
+		fps_duels_enabled = bool(cc.get("duels_enabled"))
+
 ## True when this capture should be decided by an FPS duel: FPS mode is on, it
 ## is an offline desktop game, and at least one side is a human who can play it.
 func _fps_duel_wanted(mv: ChessMove) -> bool:
+	if _lan_mode:
+		return fps_duels_enabled and not OS.has_feature("mobile")
 	if not fps_duels_enabled or _online_mode or _replay_mode:
 		return false
 	if OS.has_feature("mobile"):
@@ -844,6 +982,14 @@ func _fps_duel_wanted(mv: ChessMove) -> bool:
 func _run_fps_duel(mv: ChessMove) -> bool:
 	var attacker_ctrl := _controllers[mv.piece_color] as PlayerController
 	var attacker_human := attacker_ctrl != null and not attacker_ctrl.is_ai
+	# LAN: the opponent's controller is a RemoteController (is_ai = true), so the
+	# flag above cannot tell whose piece this is. The local player's piece is the
+	# one with our colour; use that to decide who controls the attacker.
+	if _lan_mode:
+		attacker_human = mv.piece_color == _my_lan_color
+	# Hot-seat with two humans on this PC: the defender is a second human, not the AI.
+	var defender_ctrl := _controllers[1 - mv.piece_color] as PlayerController
+	var two_human := attacker_human and defender_ctrl != null and not defender_ctrl.is_ai and not _lan_mode
 	var defender_type: int = mv.captured_type
 	if defender_type == ChessEnums.PieceType.NONE:
 		defender_type = ChessEnums.PieceType.PAWN   # en passant
@@ -863,14 +1009,37 @@ func _run_fps_duel(mv: ChessMove) -> bool:
 			hidden.append(pc)
 		else:
 			bystanders.append({"pos": _board.sq_to_world(sq), "type": pc.piece_type})
-	var arena := FpsArena.new()
-	add_child(arena)
-	arena.global_position = Vector3.ZERO
+	# Cinematic face-off on the board before the shoot-out starts.
+	var cine := DuelCinematic.new()
+	add_child(cine)
+	for pc in hidden:
+		if is_instance_valid(pc):
+			pc.visible = true
 	if _ui != null:
 		_ui.visible = false
 	MusicManager.set_attack_tension(true)
-	var defender_ctrl := _controllers[1 - mv.piece_color] as PlayerController
-	var both_human := attacker_human and defender_ctrl != null and not defender_ctrl.is_ai
+	_camera.kill_cam(_board.sq_to_world(mv.from_sq), _board.sq_to_world(def_sq), null)
+	_camera.shake(0.03, 1.5)
+	var side_w := func(c: int) -> String: return "سفید" if c == ChessEnums.PieceColor.WHITE else "سیاه"
+	await cine.play(
+			"%s %s" % [FpsWeaponDefs.piece_name(mv.piece_type), side_w.call(mv.piece_color)],
+			"%s %s" % [FpsWeaponDefs.piece_name(defender_type), side_w.call(1 - mv.piece_color)],
+			attacker_human, QajarLines.attack(mv.piece_type), QajarLines.defend(defender_type))
+	for pc in hidden:
+		if is_instance_valid(pc):
+			pc.visible = false
+	# Arena choice: 0 = fight on the chess board itself; 1..4 = themed arenas built
+	# far away from the board. LAN always uses the board (both PCs must match).
+	var map_id := 0
+	var cc: Node = get_node_or_null("/root/CameraConfig")
+	if cc != null and not _lan_mode:
+		map_id = int(cc.get("duel_map"))
+		if map_id == 5:
+			map_id = randi_range(1, 4)
+	var arena := FpsArena.new()
+	add_child(arena)
+	arena.global_position = Vector3.ZERO if map_id == 0 else _FPS_ARENA_ORIGIN
+	cine.finish()
 	var cfg := {
 		"attacker_type": mv.piece_type,
 		"attacker_color": mv.piece_color,
@@ -878,16 +1047,23 @@ func _run_fps_duel(mv: ChessMove) -> bool:
 		"defender_color": 1 - mv.piece_color,
 		"player_is_attacker": attacker_human,
 		"piece_scenes": _piece_scenes,
-		"in_place": true,
+		"in_place": map_id == 0,
+		"map": map_id,
 		"attacker_pos": _board.sq_to_world(mv.from_sq),
 		"defender_pos": _board.sq_to_world(def_sq),
 		"bystanders": bystanders,
+		"attacker_hp_mult": _duel_hp_mult(mv.from_sq, mv.piece_color, def_sq),
+		"defender_hp_mult": _duel_hp_mult(def_sq, 1 - mv.piece_color, mv.from_sq),
+		"lan": _lan_mode,
+		"two_human": two_human,
 	}
-	if both_human:
-		arena.begin_pvp(cfg)    # two humans: split-screen, both fight
-	else:
-		arena.begin(cfg)
+	arena.begin(cfg)
 	var attacker_won: bool = await arena.duel_finished
+	# Points: a human who won the duel (one kill) gets the kill points.
+	var defender_human := defender_ctrl != null and not defender_ctrl.is_ai
+	# Kill points: vs computer and LAN only (not hot-seat, not online).
+	if not two_human and not _online_mode and ((attacker_won and attacker_human) or (not attacker_won and defender_human)):
+		ShopWallet.add_points(ShopWallet.POINTS_KILL)
 	MusicManager.set_attack_tension(false)
 	arena.queue_free()
 	for pc in hidden:
@@ -899,7 +1075,30 @@ func _run_fps_duel(mv: ChessMove) -> bool:
 	var board_cam := _camera.get_node_or_null("Camera3D") as Camera3D
 	if board_cam != null:
 		board_cam.make_current()
+	_camera.restore_pre_kill_cam_view()
 	return attacker_won
+
+## Board position shapes the duel: every friendly piece standing next to a
+## duelist adds 6 % health (max +30 %), every adjacent enemy takes 6 % away
+## (max -24 %). Both machines compute the same value from the same board.
+func _duel_hp_mult(sq: Vector2i, color: int, other_duelist_sq: Vector2i) -> float:
+	var friends := 0
+	var foes := 0
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			if dx == 0 and dy == 0:
+				continue
+			var n := Vector2i(sq.x + dx, sq.y + dy)
+			if n == other_duelist_sq or not _sq_pieces.has(n):
+				continue
+			var pc := _sq_pieces[n] as BasePiece
+			if pc == null or not is_instance_valid(pc):
+				continue
+			if pc.piece_color == color:
+				friends += 1
+			else:
+				foes += 1
+	return clampf(1.0 + minf(friends * 0.06, 0.30) - minf(foes * 0.06, 0.24), 0.7, 1.3)
 
 ## The attacker lost the duel: no piece moves and the attacker's turn is burned.
 ## Exception: if the attacker's king was in check, they had to win that capture
@@ -913,7 +1112,7 @@ func _on_attack_failed(mv: ChessMove) -> void:
 		_animate_checkmate_end(mv.piece_color)
 		return
 	_chess.skip_turn()
-	if not _is_player_vs_ai and not _online_mode and not _replay_mode:
+	if not _is_player_vs_ai and not _online_mode and not _lan_mode and not _replay_mode:
 		var cam_cfg: Node = get_node_or_null("/root/CameraConfig")
 		if cam_cfg == null or cam_cfg.get("face_player_after_move") != false:
 			_camera.face_player(_chess.active_color)
@@ -1000,10 +1199,7 @@ func _spawn_promotion_impact(world_pos: Vector3) -> void:
 	var cam_cfg: Node = get_node_or_null("/root/CameraConfig")
 	var vfx_on: bool = cam_cfg == null or cam_cfg.get("vfx_enabled") != false
 	if vfx_on:
-		var vfx: Node3D = _PROMO_VFX_IMPACT_SCENE.instantiate() as Node3D
-		vfx.position = world_pos + Vector3(0, 0.5, 0)   # set before add_child so _ready() emits at correct position
-		vfx.scale = vfx.scale * 1.2
-		get_tree().root.add_child(vfx)
+		GunpowderSmoke.spawn(get_tree().root, world_pos + Vector3(0, 0.5, 0), 0.8, true, 1)
 
 # ── Pawn promotion UI ──────────────────────────────────────────────────────
 func _on_promotion_required(sq: Vector2i, color: int) -> void:
@@ -1051,10 +1247,20 @@ func _start_defeat_sequence(loser_color: int) -> void:
 			audio.play()
 
 
+## The winning side's pieces strike their victory pose (draws do nothing).
+func _celebrate_winner(winner_color: int) -> void:
+	if winner_color != ChessEnums.PieceColor.WHITE and winner_color != ChessEnums.PieceColor.BLACK:
+		return
+	for sq in _sq_pieces:
+		var pc = _sq_pieces[sq]
+		if is_instance_valid(pc) and pc is BasePiece and pc.piece_color == winner_color:
+			(pc as BasePiece).celebrate()
+
 func _show_game_over(winner_color: int, reason: String) -> void:
 	# In replay mode we never show the game-over panel or save stats.
 	if _replay_mode:
 		return
+	_celebrate_winner(winner_color)
 	if _hud != null and _hud.has_method("set_active_color"):
 		_hud.set_active_color(-1)
 	var panel := _ui.get_node_or_null("GameOverPanel") as GameOverPanel
@@ -1077,8 +1283,8 @@ func _show_game_over(winner_color: int, reason: String) -> void:
 		white_avg_ms = float(_move_times_ms[ChessEnums.PieceColor.WHITE]) / float(_move_counts[ChessEnums.PieceColor.WHITE])
 	if _move_counts[ChessEnums.PieceColor.BLACK] > 0:
 		black_avg_ms = float(_move_times_ms[ChessEnums.PieceColor.BLACK]) / float(_move_counts[ChessEnums.PieceColor.BLACK])
-	var white_avg_str := "%.1f s" % (white_avg_ms / 1000.0)
-	var black_avg_str := "%.1f s" % (black_avg_ms / 1000.0)
+	var white_avg_str := FaText.decimal("%.1f" % (white_avg_ms / 1000.0)) + " ثانیه"
+	var black_avg_str := FaText.decimal("%.1f" % (black_avg_ms / 1000.0)) + " ثانیه"
 
 	panel.show_result(
 		winner_color, reason, _player_names,
@@ -1101,6 +1307,21 @@ func _show_game_over(winner_color: int, reason: String) -> void:
 			_move_counts[0], _move_counts[1],
 			_move_times_ms[0], _move_times_ms[1]
 		)
+	# Result points: vs computer and LAN only (not hot-seat, not online).
+	if _online_mode or not (_is_player_vs_ai or _lan_mode):
+		return
+	# Points for each human side, by result.
+	var pts_draw: bool = (winner_color == -1)
+	for color in [ChessEnums.PieceColor.WHITE, ChessEnums.PieceColor.BLACK]:
+		var ctrl := _controllers[color] as PlayerController
+		if ctrl == null or ctrl.is_ai:
+			continue
+		if pts_draw:
+			ShopWallet.add_points(ShopWallet.POINTS_DRAW)
+		elif winner_color == color:
+			ShopWallet.add_points(ShopWallet.POINTS_WIN)
+		else:
+			ShopWallet.add_points(ShopWallet.POINTS_LOSS)
 
 # ── Online helpers ─────────────────────────────────────────────────────────
 func _resolve_legal_move(from_sq: Vector2i, to_sq: Vector2i, promo_type: int) -> ChessMove:

@@ -131,21 +131,35 @@ func _humanoid(hip: float, coat_h: float, width: float, skirt: float, skirt_r: f
 	_leg_r = _node(_body, "LegR", Vector3(width * 0.28, hip, 0))
 	for leg in [_leg_l, _leg_r]:
 		_box(leg, Vector3(width * 0.32, hip * 0.78, width * 0.34), Vector3(0, -hip * 0.39, 0), CREAM)
-		_box(leg, Vector3(width * 0.36, hip * 0.26, width * 0.55), Vector3(0, -hip * 0.87, width * 0.08), BOOT)
+		_box(leg, Vector3(width * 0.38, hip * 0.46, width * 0.40), Vector3(0, -hip * 0.77, 0), BOOT)          # tall boot shaft
+		_box(leg, Vector3(width * 0.40, hip * 0.07, width * 0.42), Vector3(0, -hip * 0.55, 0), GOLD, 0.5)      # boot cuff
+		_box(leg, Vector3(width * 0.38, hip * 0.20, width * 0.58), Vector3(0, -hip * 0.90, width * 0.10), BOOT)  # toe
 	# Coat
 	_box(_body, Vector3(width, coat_h, width * 0.62), Vector3(0, hip + coat_h * 0.5, 0), _main)
 	if skirt > 0.0:
 		_cyl(_body, width * 0.58, skirt_r, skirt, Vector3(0, hip + skirt * 0.1, 0), _main, 12)
+	# Coat skirt flaps (front and back) with gold hem + standing collar
+	if skirt <= 0.0:
+		for fz in [-1.0, 1.0]:
+			_box(_body, Vector3(width * 0.86, coat_h * 0.34, width * 0.08), Vector3(0, hip - coat_h * 0.02, fz * width * 0.33), _main)
+			_box(_body, Vector3(width * 0.88, coat_h * 0.05, width * 0.10), Vector3(0, hip - coat_h * 0.18, fz * width * 0.33), GOLD, 0.5)
+	_box(_body, Vector3(width * 0.50, coat_h * 0.10, width * 0.40), Vector3(0, hip + coat_h * 1.0, 0), _dark)
 	# Sash (kamarband) + gold buckle
 	_box(_body, Vector3(width * 1.06, coat_h * 0.16, width * 0.68), Vector3(0, hip + coat_h * 0.2, 0), _dark)
 	_box(_body, Vector3(width * 0.2, coat_h * 0.16, width * 0.1), Vector3(0, hip + coat_h * 0.2, width * 0.36), GOLD, 0.6)
-	# Gold chest trim (buttons strip)
-	_box(_body, Vector3(width * 0.12, coat_h * 0.62, width * 0.06), Vector3(0, hip + coat_h * 0.62, width * 0.33), GOLD, 0.5)
+	# Gold chest trim: a thin placket with a column of round gold buttons
+	_box(_body, Vector3(width * 0.08, coat_h * 0.62, width * 0.04), Vector3(0, hip + coat_h * 0.62, width * 0.33), _dark)
+	for bi in range(4):
+		var by := hip + coat_h * (0.36 + 0.16 * float(bi))
+		_sph(_body, width * 0.055, Vector3(0, by, width * 0.345), GOLD, 1.0, 0.45)
 	# Head
 	var neck_y := hip + coat_h
 	_head = _node(_body, "Head", Vector3(0, neck_y + width * 0.05, 0))
 	_sph(_head, width * 0.34, Vector3(0, width * 0.3, 0), SKIN)
 	_face(_head, width, mustache)
+	for ex in [-1.0, 1.0]:
+		_sph(_head, width * 0.07, Vector3(ex * width * 0.34, width * 0.3, 0.0), Color(0.80, 0.58, 0.43))          # ears
+		_box(_head, Vector3(width * 0.05, width * 0.20, width * 0.14), Vector3(ex * width * 0.32, width * 0.36, width * 0.04), HAT_BLACK)  # sideburns
 	# Arms (pivot at the shoulder)
 	var sh_y := hip + coat_h * 0.92
 	_arm_l = _node(_body, "ArmL", Vector3(-width * 0.62, sh_y, 0))
@@ -153,7 +167,9 @@ func _humanoid(hip: float, coat_h: float, width: float, skirt: float, skirt_r: f
 	for arm in [_arm_l, _arm_r]:
 		_box(arm, Vector3(width * 0.26, arm_len, width * 0.28), Vector3(0, -arm_len * 0.5, 0), _main)
 		_sph(arm, width * 0.15, Vector3(0, -arm_len - width * 0.05, 0), SKIN)
+		_box(arm, Vector3(width * 0.30, width * 0.06, width * 0.31), Vector3(0, -arm_len * 0.15, 0), _dark)  # embroidered armband
 		_cyl(arm, width * 0.17, width * 0.17, width * 0.08, Vector3(0, -arm_len + width * 0.04, 0), GOLD, 8, 0.5)
+		_cyl(arm, width * 0.19, width * 0.19, width * 0.025, Vector3(0, -arm_len * 0.82, 0), GOLD, 8, 0.5)   # gold sleeve band
 	# Epaulettes
 	_box(_body, Vector3(width * 0.34, width * 0.07, width * 0.38), Vector3(-width * 0.6, sh_y + width * 0.12, 0), GOLD, 0.6)
 	_box(_body, Vector3(width * 0.34, width * 0.07, width * 0.38), Vector3(width * 0.6, sh_y + width * 0.12, 0), GOLD, 0.6)
@@ -224,9 +240,13 @@ func _cross_belt(width: float, hip: float, coat_h: float) -> void:
 
 func _hat_kolah(y: float, w: float, h: float) -> void:
 	# Tall Qajar lambskin hat with a coloured band and a small gold badge.
+	# Sit the hat on the top of the head. The old base sat at face height and hid the face.
+	y = w * 0.3 + w * 0.2
 	_cyl(_head, w * 0.46, w * 0.40, h, Vector3(0, y + h * 0.5, 0), HAT_BLACK, 12)
 	_cyl(_head, w * 0.47, w * 0.47, h * 0.16, Vector3(0, y + h * 0.1, 0), _main, 12)
 	_box(_head, Vector3(w * 0.16, w * 0.16, w * 0.06), Vector3(0, y + h * 0.1, w * 0.46), GOLD, 0.7)
+	_cyl(_head, w * 0.40, w * 0.46, h * 0.10, Vector3(0, y + h * 1.0, 0), _dark, 12)                  # fur rim
+	_box(_head, Vector3(w * 0.06, h * 0.55, w * 0.05), Vector3(w * 0.28, y + h * 1.1, w * 0.30), GOLD, 0.5)   # small plume
 
 func _pigment_beard(w: float, length: float) -> void:
 	_box(_head, Vector3(w * 0.52, length, w * 0.3), Vector3(0, w * 0.12 - length * 0.5, w * 0.2), HAT_BLACK)
@@ -235,7 +255,7 @@ func _pigment_beard(w: float, length: float) -> void:
 func _build_pawn() -> void:
 	# Foot soldier with a flintlock musket + bayonet and a tall kolah hat.
 	_humanoid(5.0, 5.6, 5.2, 0.0, 0.0, 4.4)
-	_hat_kolah(4.2, 5.2, 4.8)
+	_hat_kolah(2.1, 5.2, 4.8)
 	_cross_belt(5.2, 5.0, 5.6)
 	_make_weapon("musket", Vector3(2.6, 9.0, 2.0))
 
@@ -297,6 +317,9 @@ func _build_queen() -> void:
 	_make_weapon("rifle", Vector3(2.9, 9.8, 2.2))
 
 func _build_king() -> void:
+	if _is_player_king():
+		_build_shah(QajarShahs.selected())
+		return
 	# Shah: tallest, jewelled Kiani crown with jiqqa feather, beard, cape, sword + pistol.
 	_humanoid(6.0, 8.4, 6.6, 4.5, 4.8, 6.4)
 	# Cape
@@ -312,6 +335,72 @@ func _build_king() -> void:
 	_sph(_head, 0.9, Vector3(0, 6.8, 3.4), _main, 1.0, 0.3)
 	_pigment_beard(6.6, 3.4)
 	_make_weapon("sword", Vector3(3.9, 10.5, 2.6), 1.15)
+
+## True when this king belongs to the local player, who gets the chosen shah.
+func _is_player_king() -> bool:
+	return _kind == ChessEnums.PieceType.KING and _is_white == QajarShahs.player_is_white
+
+## The player's king, dressed as the chosen shah. Same body as the default
+## king; robe colour, crown, beard, moustache and sidearm change.
+func _build_shah(id: int) -> void:
+	var s := QajarShahs.look(id)
+	var robe: Color = s["robe"]
+	_main = robe
+	_dark = robe.darkened(0.45)
+	_humanoid(6.0, 8.4, 6.6, 4.5, 4.8, 6.4, bool(s["moustache"]))
+	# Cape in the darker shade
+	_box(_body, Vector3(7.8, 12.0, 0.9), Vector3(0, 11.0, -3.0), _dark)
+	_box(_body, Vector3(8.4, 1.2, 1.2), Vector3(0, 17.2, -2.6), GOLD, 0.6)
+	_cyl(_body, 4.0, 5.4, 3.2, Vector3(0, 6.4, 0), _main, 12)
+	_shah_crown(String(s["crown"]), s["gem"])
+	match int(s["beard"]):
+		1: _pigment_beard(6.6, 3.4)
+		2: _pigment_beard(7.6, 6.2)
+		3: _pigment_beard(5.0, 2.0)
+	if String(s["weapon"]) == "pistol":
+		_make_weapon("pistol", Vector3(3.9, 9.6, 2.6), 1.2)
+	else:
+		_make_weapon("sword", Vector3(3.9, 10.5, 2.6), 1.15)
+
+## Crown or headgear for each shah. Head pivot origin is the chin-top.
+func _shah_crown(kind: String, gem: Color) -> void:
+	match kind:
+		"jewelled":
+			# Fath-Ali Shah: tall gold crown studded with a ring of jewels
+			_cyl(_head, 3.0, 3.6, 3.6, Vector3(0, 6.8, 0), GOLD, 10, 0.7)
+			_cyl(_head, 3.7, 3.7, 0.8, Vector3(0, 5.2, 0), _main, 10)
+			for i in range(8):
+				var a := TAU * float(i) / 8.0
+				_sph(_head, 0.6, Vector3(sin(a) * 3.2, 6.8, cos(a) * 3.2), gem, 1.0, 0.3)
+			_cyl(_head, 1.5, 3.0, 1.8, Vector3(0, 9.4, 0), GOLD, 10, 0.7)
+			_sph(_head, 1.1, Vector3(0, 10.8, 0), gem, 1.0, 0.3)
+		"kolah":
+			# Tall lambskin kolah with a jewelled band and plume
+			_hat_kolah(3.3, 6.0, 5.4)
+			for i in range(5):
+				var a := TAU * float(i) / 5.0
+				_sph(_head, 0.5, Vector3(sin(a) * 3.0, 6.9, cos(a) * 3.0), gem, 1.0, 0.3)
+		"diadem":
+			# Naser al-Din: a diamond diadem, lighter and more European
+			_cyl(_head, 3.2, 3.4, 1.8, Vector3(0, 6.2, 0), GOLD, 10, 0.7)
+			for i in range(6):
+				var a := TAU * float(i) / 6.0
+				_sph(_head, 0.55, Vector3(sin(a) * 3.3, 6.4, cos(a) * 3.3), gem, 1.0, 0.2)
+			_sph(_head, 0.9, Vector3(0, 7.6, 0), gem, 1.0, 0.2)
+		"kepi":
+			# Qajar military kepi: dark crown, gold band, peak and badge
+			_cyl(_head, 3.2, 3.5, 3.0, Vector3(0, 6.2, 0), HAT_BLACK, 12)
+			_cyl(_head, 3.4, 3.4, 0.6, Vector3(0, 5.0, 0), GOLD, 12, 0.6)
+			_box(_head, Vector3(7.2, 0.5, 3.0), Vector3(0, 5.4, 1.4), HAT_BLACK)
+			_box(_head, Vector3(1.2, 1.2, 0.4), Vector3(0, 6.6, 3.5), GOLD, 0.7)
+		_:
+			# Agha Mohammad Khan: the classic Kiani crown with a feather
+			_cyl(_head, 3.0, 3.6, 3.6, Vector3(0, 6.8, 0), GOLD, 10, 0.7)
+			_cyl(_head, 3.7, 3.7, 0.8, Vector3(0, 5.2, 0), _main, 10)
+			_cyl(_head, 1.5, 3.0, 1.8, Vector3(0, 9.4, 0), GOLD, 10, 0.7)
+			_sph(_head, 1.1, Vector3(0, 10.8, 0), _dark, 1.0, 0.4)
+			_box(_head, Vector3(0.5, 3.2, 1.8), Vector3(0, 8.4, 3.3), GOLD, 0.7)
+			_sph(_head, 0.9, Vector3(0, 6.8, 3.4), gem, 1.0, 0.3)
 
 func _build_knight() -> void:
 	# Cavalryman on a horse; rider carries a shamshir.
@@ -335,6 +424,16 @@ func _build_knight() -> void:
 	_box(_head, Vector3(3.4, 0.7, 3.2), Vector3(0, 3.2, 0.2), _main)             # bridle
 	_box(_head, Vector3(0.5, 0.5, 0.5), Vector3(-1.7, 2.6, 0.9), HAT_BLACK)
 	_box(_head, Vector3(0.5, 0.5, 0.5), Vector3(1.7, 2.6, 0.9), HAT_BLACK)
+	# Saddle pommel, stirrups, chest harness, tassel
+	_box(_body, Vector3(3.0, 1.6, 1.4), Vector3(0, 16.0, 3.4), GOLD, 0.5)
+	for sx in [-1.0, 1.0]:
+		_box(_body, Vector3(0.3, 5.0, 0.4), Vector3(sx * 3.7, 12.6, 0.6), BOOT)
+		_box(_body, Vector3(1.4, 0.3, 1.4), Vector3(sx * 3.7, 10.0, 0.6), GOLD, 0.5)
+	_box(_body, Vector3(6.8, 0.9, 1.0), Vector3(0, 12.0, 7.2), _dark)
+	_sph(_body, 0.9, Vector3(0, 10.9, 7.6), GOLD, 1.0, 0.5)
+	for sx in [-1.0, 1.0]:
+		_box(_head, Vector3(0.3, 0.5, 0.2), Vector3(sx * 0.8, -1.6, 2.0), HAT_BLACK)                # nostrils
+		_box(_head, Vector3(0.4, 1.2, 0.4), Vector3(sx * 1.7, 3.4, 0.9), _main)                    # cheek strap
 	# Tail
 	var tail := _node(_body, "Tail", Vector3(0, 13.4, -7.4))
 	tail.rotation_degrees.x = -30.0
@@ -395,6 +494,7 @@ func _build_animations() -> void:
 	lib.add_animation("walk", _anim_walk())
 	lib.add_animation("attack", _anim_attack())
 	lib.add_animation("death", _anim_death())
+	lib.add_animation("victory", _anim_victory())
 	if _kind == ChessEnums.PieceType.KNIGHT:
 		lib.add_animation("jump", _anim_jump())
 	_anim_player.add_animation_library("", lib)
@@ -460,8 +560,9 @@ func _anim_attack() -> Animation:
 	a.loop_mode = Animation.LOOP_NONE
 	var rest := _weapon_rest_rot()
 	if _body != null:
-		_key(a, _body, "rotation", [[0.0, _d(0)], [0.36, _d(-12)], [0.66, _d(16)], [1.2, _d(0)]])
-		_key(a, _body, "position", [[0.0, Vector3.ZERO], [0.36, Vector3(0, 0, -0.8)], [0.66, Vector3(0, 0, 1.8)], [1.2, Vector3.ZERO]])
+		# Bow forward and dip before the wind-up, then lean back and strike.
+		_key(a, _body, "rotation", [[0.0, _d(0)], [0.14, _d(22)], [0.36, _d(-12)], [0.66, _d(16)], [1.2, _d(0)]])
+		_key(a, _body, "position", [[0.0, Vector3.ZERO], [0.14, Vector3(0, -0.8, 0.5)], [0.36, Vector3(0, 0, -0.8)], [0.66, Vector3(0, 0, 1.8)], [1.2, Vector3.ZERO]])
 	if _kind == ChessEnums.PieceType.KNIGHT:
 		# Rear up and strike
 		_key(a, _body, "rotation", [[0.0, _d(0)], [0.36, _d(-22)], [0.66, _d(8)], [1.2, _d(0)]])
@@ -485,6 +586,23 @@ func _anim_attack() -> Animation:
 		_key(a, _arm_r, "rotation", [[0.0, _d(-55)], [0.36, _d(-95)], [0.66, _d(-75)], [1.2, _d(-55)]])
 	if _arm_l != null:
 		_key(a, _arm_l, "rotation", [[0.0, _d(-35)], [0.36, _d(-90)], [0.66, _d(-80)], [1.2, _d(-35)]])
+	return a
+
+## Victory: the piece straightens up, lifts its head and raises its sidearm,
+## then holds the pose (no loop, so it stays on the last frame).
+func _anim_victory() -> Animation:
+	var a := Animation.new()
+	a.length = 2.4
+	a.loop_mode = Animation.LOOP_NONE
+	if _body != null:
+		_key(a, _body, "position", [[0.0, Vector3(0, 0, 0)], [0.6, Vector3(0, 0.3, 0)], [2.4, Vector3(0, 0.3, 0)]])
+		_key(a, _body, "rotation", [[0.0, Vector3.ZERO], [0.6, _d(-6)], [2.4, _d(-6)]])
+	if _head != null and _kind != ChessEnums.PieceType.KNIGHT:
+		_key(a, _head, "rotation", [[0.0, _d(0)], [0.8, _d(-14)], [2.4, _d(-14)]])
+	if _arm_r != null:
+		_key(a, _arm_r, "rotation", [[0.0, _d(-55)], [0.7, _d(-165)], [2.4, _d(-165)]])
+	if _arm_l != null:
+		_key(a, _arm_l, "rotation", [[0.0, _d(-35.0 if _weapon_kind != "sword" else 0.0)], [0.9, _d(-80)], [2.4, _d(-80)]])
 	return a
 
 func _anim_death() -> Animation:

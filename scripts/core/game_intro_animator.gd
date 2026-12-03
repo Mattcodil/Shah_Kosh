@@ -8,11 +8,10 @@ class_name GameIntroAnimator
 extends Node
 
 # ── Constants ──────────────────────────────────────────────────────────────
-const _PROMO_VFX_IMPACT_SCENE: PackedScene = preload("res://scenes/effects/spell.tscn")
 const _INTRO_PIECE_INTERVAL  := 0.25   # seconds between successive piece appearances
 const _INTRO_VFX_PIECE_DELAY := 0.10   # VFX fires this many seconds before piece becomes visible
 
-const _INTRO_FONT: FontFile      = preload("res://assets/fonts/Montserrat-Bold.ttf")
+const _INTRO_FONT: FontFile      = preload("res://assets/fonts/NotoNastaliqUrdu.ttf")
 const _INTRO_WHITE_QUEEN: Texture2D = preload("res://assets/textures/pieces/white_queen.svg")
 const _INTRO_WHITE_KING:  Texture2D = preload("res://assets/textures/pieces/white_king.svg")
 const _INTRO_BLACK_QUEEN: Texture2D = preload("res://assets/textures/pieces/black_queen.svg")
@@ -91,12 +90,7 @@ func _spawn_side(gc: GameController, color: int) -> void:
 		await get_tree().create_timer(_INTRO_PIECE_INTERVAL - _INTRO_VFX_PIECE_DELAY).timeout
 
 func _spawn_vfx(world_pos: Vector3) -> void:
-	var cam_cfg: Node = get_node_or_null("/root/CameraConfig")
-	var vfx: Node3D = _PROMO_VFX_IMPACT_SCENE.instantiate() as Node3D
-	vfx.position = world_pos
-	if cam_cfg != null and cam_cfg.get("vfx_enabled") == false:
-		vfx.visible = false    # hide visuals; audio in the scene still plays
-	get_tree().root.add_child(vfx)
+	GunpowderSmoke.spawn(get_tree().root, world_pos, 0.45, true, 1, false)
 
 func _show_label(player_name: String, color: int) -> void:
 	if _overlay == null:

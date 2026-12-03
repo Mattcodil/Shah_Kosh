@@ -37,13 +37,23 @@ var _hl_shader: Shader = null
 func _ready() -> void:
 	_build_board()
 
+func _tile_lacquer(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.28
+	m.metallic_specular = 0.55
+	m.clearcoat_enabled = true
+	m.clearcoat = 0.45
+	m.clearcoat_roughness = 0.12
+	return m
+
 func _build_board() -> void:
 	var tile_mesh  := BoxMesh.new()
 	tile_mesh.size = Vector3(TILE_SIZE, TILE_HEIGHT, TILE_SIZE)
-	var white_tile_mat := StandardMaterial3D.new()
-	white_tile_mat.albedo_color = TILE_WHITE
-	var black_tile_mat := StandardMaterial3D.new()
-	black_tile_mat.albedo_color = TILE_BLACK
+	# Tiles get a glossy lacquer finish (like Qajar lacquerware): low roughness,
+	# a soft clearcoat for the sheen, and a bit of specular so the light moves.
+	var white_tile_mat := _tile_lacquer(TILE_WHITE)
+	var black_tile_mat := _tile_lacquer(TILE_BLACK)
 
 	var quad_mesh := PlaneMesh.new()
 	quad_mesh.size = Vector2(TILE_SIZE, TILE_SIZE)

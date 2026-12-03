@@ -21,9 +21,11 @@ const HALF_X := 16.0
 const HALF_Z := 24.0
 const WALL_H := 6.0
 const COUNTDOWN := 3.0
+const CONTROLS_HINT := "حرکت: W A S D   ·   نشانه‌روی: ماوس   ·   شلیک: کلیک چپ   ·   خشاب: R   ·   دویدن: Shift   ·   پرش: Space   ·   توقف: P یا Esc"
 const TIME_LIMIT := 90.0
 const END_DELAY := 2.4
 const SPAWN_Z := 13.0
+const _PauseMenuScript := preload("res://scripts/fps/fps_pause_menu.gd")
 
 enum _State { COUNTDOWN, FIGHTING, ENDED }
 
@@ -35,15 +37,25 @@ var _enemy_name: String = ""
 var _player: FpsPlayer = null
 var _enemy: FpsEnemy = null
 var _hud: FpsHud = null
+# Hot-seat with two humans: the defender is a second FpsPlayer (numpad keys) with a
+# visible puppet model. _p2_view just follows _p2 on this machine.
+var _p2: FpsPlayer = null
+var _p2_view: FpsPuppet = null
 
-# Two-human split-screen mode (hot-seat PvP): slot 0 = White's player, slot 1 = Black's.
-var _pvp: bool = false
-var _pl: Array = []           # [FpsPlayer, FpsPlayer]
-var _huds: Array = []         # [FpsHud, FpsHud]
-var _attacker_color: int = 0
+# LAN duel: the opponent is a remote human shown as a puppet (see LanSession).
+var _lan: bool = false
+var _puppet: FpsPuppet = null
+var _session: Node = null
+var _net_timer: float = 0.0
+var _ready_sent: bool = false
+
+# Pause (hot-seat / vs AI only; LAN cannot pause without desyncing the other side).
+var _pause: Node = null
+var _paused: bool = false
 
 # In-place mode: the duel is fought on the real chess board and its surroundings.
 var _in_place: bool = false
+var _map: int = 0                      # 0 = fight on the chess board, 1..4 = themed arena (FpsMaps)
 var _spawn_att := Vector3(0, 0.05, -SPAWN_Z)
 var _spawn_def := Vector3(0, 0.05, SPAWN_Z)
 const IN_PLACE_UNIT := 0.5            # duelists are half human size (same as board pieces)
@@ -87,6 +99,12 @@ func _yaw_towards(from: Vector3, to: Vector3) -> float:
 ## Invisible floor + walls around the table, and a collider for every piece
 ## still standing on the board so they work as cover.
 func _build_in_place_world(bystanders: Array) -> void:
+	var courtyard := get_tree().root.find_child("QajarEnvironment", true, false) if is_inside_tree() else null
+	if courtyard != null and courtyard.has_method("build_duel_colliders"):
+		# Whole courtyard is the arena: real floor, boundary and cover from the environment.
+		courtyard.build_duel_colliders(self)
+		_add_bystanders(bystanders)
+		return
 	_add_invisible_block(Vector3(0, -0.5, 0), Vector3(IN_PLACE_LIMIT * 2.0, 1.0, IN_PLACE_LIMIT * 2.0))
 	var h := 6.0
 	var L := IN_PLACE_LIMIT
@@ -94,6 +112,9 @@ func _build_in_place_world(bystanders: Array) -> void:
 	_add_invisible_block(Vector3(0, h * 0.5, L + 0.5), Vector3(L * 2.0 + 2.0, h, 1.0))
 	_add_invisible_block(Vector3(-L - 0.5, h * 0.5, 0), Vector3(1.0, h, L * 2.0))
 	_add_invisible_block(Vector3(L + 0.5, h * 0.5, 0), Vector3(1.0, h, L * 2.0))
+	_add_bystanders(bystanders)
+
+func _add_bystanders(bystanders: Array) -> void:
 	for b in bystanders:
 		var t: int = int(b["type"])
 		var ph: float = float(BYSTANDER_H.get(t, 1.0))
@@ -128,12 +149,22 @@ func begin(cfg: Dictionary) -> void:
 	_player_is_attacker = cfg["player_is_attacker"]
 	var scenes: Dictionary = cfg.get("piece_scenes", {})
 
+	_map = int(cfg.get("map", 0))
+	_lan = bool(cfg.get("lan", false))
+	if _lan:
+		_session = get_node("/root/LanSession")
 	_read_in_place(cfg)
 	if not _in_place:
 		_build_world()
 
 	_hud = FpsHud.new()
 	add_child(_hud)
+	if not bool(cfg.get("lan", false)):
+		_pause = _PauseMenuScript.new()
+		add_child(_pause)
+		_pause.pause_requested.connect(_on_pause_requested)
+		_pause.resume_requested.connect(_on_resume_requested)
+		_pause.exit_requested.connect(_on_exit_requested)
 
 	var p_type := a_type if _player_is_attacker else d_type
 	var e_type := d_type if _player_is_attacker else a_type
@@ -152,133 +183,69 @@ func begin(cfg: Dictionary) -> void:
 	_player.damaged.connect(_hud.flash_damage)
 	_player.hit_enemy.connect(_hud.hit_marker)
 	_player.died.connect(_on_player_died)
-	var p_def := FpsWeaponDefs.get_def(p_type)
+	var p_mult := float(cfg.get("attacker_hp_mult" if _player_is_attacker else "defender_hp_mult", 1.0))
+	var e_mult := float(cfg.get("defender_hp_mult" if _player_is_attacker else "attacker_hp_mult", 1.0))
+	var p_def := FpsWeaponDefs.get_owned_def(p_type)
+	p_def["hp"] = roundf(float(p_def["hp"]) * p_mult)
 	_player.setup(p_def, self)
+	_player.snap_camera()
 	_hud.set_weapon(String(p_def["name"]))
 	if not _in_place:
-		_player.camera.environment = _make_environment()
+		_player.camera.environment = FpsMaps.environment(_map) if _map > 0 else _make_environment()
 	_player.camera.make_current()
 
-	# Enemy.
-	_enemy = FpsEnemy.new()
-	add_child(_enemy)
-	_enemy.position = e_spawn
-	_enemy.hp_changed.connect(_on_enemy_hp)
-	_enemy.died.connect(_on_enemy_died)
-	var e_def := FpsWeaponDefs.get_def(e_type)
-	_enemy.piece_label = _enemy_name.to_upper()
-	_enemy.setup(e_def, scenes.get(e_type) as PackedScene, e_type, e_color, _player, self)
-	_hud.set_enemy("%s  (%s)" % [_enemy_name, String(e_def["name"])], _enemy.hp, _enemy.max_hp)
+	# The defender is a second human only in a hot-seat duel; an AI or a LAN opponent keeps its full loadout.
+	var e_def: Dictionary = FpsWeaponDefs.get_owned_def(e_type) if bool(cfg.get("two_human", false)) \
+			else FpsWeaponDefs.get_def(e_type).duplicate()
+	e_def["hp"] = roundf(float(e_def["hp"]) * e_mult)
+	if _lan:
+		_puppet = FpsPuppet.new()
+		add_child(_puppet)
+		_puppet.position = e_spawn
+		_puppet.piece_label = _enemy_name
+		_puppet.setup(e_def, scenes.get(e_type) as PackedScene, e_type, e_color)
+		_puppet.hp_changed.connect(_on_enemy_hp)
+		_puppet.hit_dealt.connect(func(dmg: float) -> void: _session.send_hit(dmg))
+		_player.shot_fired.connect(func(from_pos: Vector3, to_pos: Vector3) -> void: _session.send_shot(from_pos, to_pos))
+		_hud.set_enemy("%s  (%s)" % [_enemy_name, String(e_def["name"])], _puppet.hp, _puppet.max_hp)
+		_connect_lan()
+	elif bool(cfg.get("two_human", false)):
+		_setup_p2(e_def, scenes, e_type, e_color, e_spawn, p_spawn)
+	else:
+		# Enemy.
+		_enemy = FpsEnemy.new()
+		add_child(_enemy)
+		_enemy.position = e_spawn
+		_enemy.hp_changed.connect(_on_enemy_hp)
+		_enemy.died.connect(_on_enemy_died)
+		_enemy.piece_label = _enemy_name
+		var cc: Node = get_node_or_null("/root/CameraConfig")
+		_enemy.apply_difficulty(int(cc.get("duel_difficulty")) if cc != null else 1)
+		_enemy.setup(e_def, scenes.get(e_type) as PackedScene, e_type, e_color, _player, self)
+		_hud.set_enemy("%s  (%s)" % [_enemy_name, String(e_def["name"])], _enemy.hp, _enemy.max_hp)
 
-	var a_name := "%s %s" % ["White" if a_color == ChessEnums.PieceColor.WHITE else "Black",
-			FpsWeaponDefs.piece_name(a_type)]
-	var d_name := "%s %s" % ["White" if d_color == ChessEnums.PieceColor.WHITE else "Black",
-			FpsWeaponDefs.piece_name(d_type)]
-	var role := "ATTACKING" if _player_is_attacker else "DEFENDING"
-	_hud.set_title("%s  attacks  %s     —     you are %s" % [a_name, d_name, role])
+	var a_name := "%s %s" % [FpsWeaponDefs.piece_name(a_type),
+			"سفید" if a_color == ChessEnums.PieceColor.WHITE else "سیاه"]
+	var d_name := "%s %s" % [FpsWeaponDefs.piece_name(d_type),
+			"سفید" if d_color == ChessEnums.PieceColor.WHITE else "سیاه"]
+	var role := "مهاجم" if _player_is_attacker else "مدافع"
+	if _lan:
+		_ready_sent = true
+		_session.send_duel_ready()
+	var sub := "شما %s هستید" % role
+	if absf(p_mult - 1.0) > 0.01:
+		var pct := int(roundf((p_mult - 1.0) * 100.0))
+		sub += "  ·  %s جان از موقعیت: %s٪" % ["افزایش" if pct > 0 else "کاهش", FaText.digits(absi(pct))]
+	_hud.set_title("%s به %s حمله می‌کند" % [a_name, d_name], sub)
 	_hud.set_timer(TIME_LIMIT)
 
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-## Two humans on one computer, split screen. cfg keys as in begin(), minus
-## player_is_attacker. Slot 0 is the White player (left), slot 1 the Black player (right).
-func begin_pvp(cfg: Dictionary) -> void:
-	_pvp = true
-	var a_type: int = cfg["attacker_type"]
-	var a_color: int = cfg["attacker_color"]
-	var d_type: int = cfg["defender_type"]
-	var d_color: int = cfg["defender_color"]
-	_attacker_color = a_color
-	var scenes: Dictionary = cfg.get("piece_scenes", {})
-	_read_in_place(cfg)
-	if not _in_place:
-		_build_world()
-
-	# Black backdrop + two side-by-side viewports sharing this 3D world.
-	var layer := CanvasLayer.new()
-	layer.layer = 40
-	add_child(layer)
-	var bg := ColorRect.new()
-	bg.color = Color.BLACK
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(bg)
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.add_theme_constant_override("separation", 4)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(row)
-
-	var types: Array[int] = [0, 0]
-	var colors: Array[int] = [ChessEnums.PieceColor.WHITE, ChessEnums.PieceColor.BLACK]
-	types[a_color] = a_type
-	types[d_color] = d_type
-	var hints: Array[String] = [
-		"WASD move  ·  Touchpad two-finger scroll = aim  ·  Shift fire  ·  R reload  ·  Space jump",
-		"Arrow keys move  ·  Mouse aim  ·  Right-click fire  ·  Enter reload  ·  / jump",
-	]
-	for i in range(2):
-		var svc := SubViewportContainer.new()
-		svc.stretch = true
-		svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(svc)
-		var sub := SubViewport.new()
-		sub.world_3d = get_world_3d()
-		sub.handle_input_locally = false
-		sub.audio_listener_enable_3d = (i == 0)
-		svc.add_child(sub)
-
-		var pl := FpsPlayer.new()
-		add_child(pl)
-		var atk := (colors[i] == a_color)
-		var my_spawn := _spawn_att if atk else _spawn_def
-		var their_spawn := _spawn_def if atk else _spawn_att
-		pl.position = my_spawn
-		pl.set_yaw(_yaw_towards(my_spawn, their_spawn))
-		var def := FpsWeaponDefs.get_def(types[i])
-		pl.setup(def, self)
-		var cname := "White" if colors[i] == ChessEnums.PieceColor.WHITE else "Black"
-		var label := "%s %s" % [cname, FpsWeaponDefs.piece_name(types[i])]
-		pl.setup_pvp(i, sub, scenes.get(types[i]) as PackedScene, types[i], colors[i], label)
-		if not _in_place:
-			pl.camera.environment = _make_environment()
-		pl.camera.current = true
-		pl.died.connect(_on_pvp_died.bind(i))
-		_pl.append(pl)
-
-		var h := FpsHud.new()
-		sub.add_child(h)
-		h.set_weapon(String(def["name"]))
-		pl.hp_changed.connect(h.set_player_hp)
-		pl.ammo_changed.connect(h.set_ammo)
-		pl.damaged.connect(h.flash_damage)
-		pl.hit_enemy.connect(h.hit_marker)
-		_huds.append(h)
-
-	(_pl[0] as FpsPlayer).partner = _pl[1]
-	for i in range(2):
-		var other: FpsPlayer = _pl[1 - i]
-		var h2: FpsHud = _huds[i]
-		var opp_name := "%s %s" % ["White" if colors[1 - i] == ChessEnums.PieceColor.WHITE else "Black",
-				FpsWeaponDefs.piece_name(types[1 - i])]
-		h2.set_enemy(opp_name, other.hp, other.max_hp)
-		other.hp_changed.connect(func(c: float, m: float) -> void: h2.set_enemy(opp_name, c, m))
-		var role := "ATTACKING" if colors[i] == a_color else "DEFENDING"
-		h2.set_title("%s   —   you are %s" % [("White" if i == 0 else "Black") + " player", role])
-		h2.set_timer(TIME_LIMIT)
-		h2.show_banner("Get ready", hints[i], Color(1, 0.9, 0.5))
-		_pl[i].camera.make_current()   # (each lives in its own viewport)
-
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-func _on_pvp_died(slot_i: int) -> void:
-	# The attacker wins when the defender (the other colour) dies.
-	var dead_color := ChessEnums.PieceColor.WHITE if slot_i == 0 else ChessEnums.PieceColor.BLACK
-	_finish(dead_color != _attacker_color)
-
 func _exit_tree() -> void:
+	if _paused:
+		get_tree().paused = false
+	if _lan:
+		_disconnect_lan()
 	FpsFx.unit = 1.0
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -288,9 +255,6 @@ var _f3_was_down: bool = false
 var _debug_timer: float = 0.0
 
 func _process(delta: float) -> void:
-	if _pvp:
-		_process_pvp(delta)
-		return
 	if _hud == null:
 		return
 	# F3 toggles a small debug line (enemy distance / size / visibility).
@@ -300,94 +264,194 @@ func _process(delta: float) -> void:
 		if not _debug_on:
 			_hud.set_debug("")
 	_f3_was_down = f3
-	if _debug_on:
+	if _lan:
+		_process_lan(delta)
+	if _debug_on and _enemy != null:
 		_debug_timer -= delta
 		if _debug_timer <= 0.0:
 			_debug_timer = 0.25
 			_hud.set_debug(_enemy.debug_text())
+	if _p2 != null and _p2_view != null:
+		_p2_view.set_remote_state(_p2.global_position, _p2.get_yaw(), _p2.get_pitch())
 	match _state:
 		_State.COUNTDOWN:
+			if _lan and not (_ready_sent and _session.remote_duel_ready):
+				_hud.show_banner("…", "منتظر بازیکن دیگر", Color(1, 0.9, 0.5))
+				return
 			_t += delta
 			var left := COUNTDOWN - _t
 			if left > 0.0:
-				_hud.show_banner(str(int(ceil(left))), "Get ready", Color(1, 0.9, 0.5))
+				_hud.show_banner(FaText.digits(int(ceil(left))), CONTROLS_HINT, Color(1, 0.9, 0.5))
 			else:
 				_state = _State.FIGHTING
 				_player.enabled = true
-				_enemy.active = true
-				_hud.show_banner("FIGHT!", "", Color(1, 0.4, 0.3))
-				get_tree().create_timer(0.8).timeout.connect(func() -> void:
-					if _state == _State.FIGHTING and _hud != null:
-						_hud.clear_banner())
+				if _enemy != null:
+					_enemy.active = true
+				if _p2 != null:
+					_p2.enabled = true
+				_hud.show_banner("شلیک!", "", Color(1, 0.4, 0.3))
+				# Method connection (not a lambda): if the arena is freed before the
+				# timer fires, Godot drops the connection instead of calling a dead node.
+				get_tree().create_timer(0.8).timeout.connect(_on_shot_banner_timeout)
 		_State.FIGHTING:
 			_time_left -= delta
 			_hud.set_timer(_time_left)
-			if _time_left <= 0.0:
+			if _lan:
+				# The host owns the clock; the guest only waits for its verdict.
+				if _time_left <= 0.0 and _session.is_host:
+					_host_decide(false, "وقت تمام شد")
+				elif _time_left <= -6.0:
+					_finish(false, "وقت تمام شد")
+			elif _time_left <= 0.0:
 				# Nobody won in time: the defender holds the square.
-				_finish(false, "TIME UP")
+				_finish(false, "وقت تمام شد")
 
-func _process_pvp(delta: float) -> void:
-	match _state:
-		_State.COUNTDOWN:
-			_t += delta
-			var left := COUNTDOWN - _t
-			if left > 0.0:
-				for h: FpsHud in _huds:
-					h.show_banner(str(int(ceil(left))), "Get ready", Color(1, 0.9, 0.5))
-			else:
-				_state = _State.FIGHTING
-				for p: FpsPlayer in _pl:
-					p.enabled = true
-				for h: FpsHud in _huds:
-					h.show_banner("FIGHT!", "", Color(1, 0.4, 0.3))
-				get_tree().create_timer(0.8).timeout.connect(func() -> void:
-					if _state == _State.FIGHTING:
-						for h: FpsHud in _huds:
-							h.clear_banner())
-		_State.FIGHTING:
-			_time_left -= delta
-			for h: FpsHud in _huds:
-				h.set_timer(_time_left)
-			if _time_left <= 0.0:
-				_finish(false, "TIME UP")
+# ── LAN duel plumbing ──────────────────────────────────────────────────────
+func _connect_lan() -> void:
+	_session.duel_state_received.connect(_on_net_state)
+	_session.duel_shot_received.connect(_on_net_shot)
+	_session.duel_hit_received.connect(_on_net_hit)
+	_session.duel_died_received.connect(_on_remote_died)
+	_session.duel_result_received.connect(_on_net_result)
+	_session.peer_left.connect(_on_net_peer_left)
+
+func _disconnect_lan() -> void:
+	if _session == null or not is_instance_valid(_session):
+		return
+	for pair in [[_session.duel_state_received, _on_net_state], [_session.duel_shot_received, _on_net_shot],
+			[_session.duel_hit_received, _on_net_hit], [_session.duel_died_received, _on_remote_died],
+			[_session.duel_result_received, _on_net_result], [_session.peer_left, _on_net_peer_left]]:
+		if pair[0].is_connected(pair[1]):
+			pair[0].disconnect(pair[1])
+	_session.reset_duel()
+
+func _on_net_state(pos: Vector3, yaw: float, pitch: float) -> void:
+	if _puppet != null:
+		_puppet.set_remote_state(pos, yaw, pitch)
+
+func _on_net_shot(from_pos: Vector3, to_pos: Vector3) -> void:
+	FpsFx.tracer(self, from_pos, to_pos)
+	if _puppet != null:
+		FpsFx.play(self, FpsSfx.shot(String(_puppet.def["kind"])), -4.0)
+
+func _on_net_hit(dmg: float) -> void:
+	if _player != null and not _player.dead and _state == _State.FIGHTING:
+		_player.take_damage(dmg, _player.global_position)
+
+func _on_net_result(won: bool) -> void:
+	_finish(won)
+
+func _on_net_peer_left() -> void:
+	_finish(_player_is_attacker, "حریف رفت")
+
+func _process_lan(delta: float) -> void:
+	_net_timer -= delta
+	if _net_timer <= 0.0 and _player != null:
+		_net_timer = 0.033   # ~30 Hz; the puppet interpolates, so denser updates look smoother
+		_session.send_state(_player.global_position, _player.get_yaw(), _player.get_pitch())
+
+## The guest's duelist died (guest reports it to the host, who decides).
+func _on_remote_died() -> void:
+	if not _session.is_host:
+		return
+	# The remote player is the defender exactly when the local one is the attacker.
+	_host_decide(_player_is_attacker)
+
+func _host_decide(attacker_won: bool, reason: String = "") -> void:
+	if _state == _State.ENDED:
+		return
+	_session.send_result(attacker_won)
+	_finish(attacker_won, reason)
 
 func _on_enemy_hp(cur: float, max_hp: float) -> void:
 	_hud.set_enemy(_enemy_name, cur, max_hp)
 
 func _on_player_died() -> void:
+	if _lan:
+		if _session.is_host:
+			_host_decide(not _player_is_attacker)
+		else:
+			_session.send_died()
+		return
 	# If the player was attacking, the attack failed. If defending, the capture succeeds.
 	_finish(not _player_is_attacker)
 
 func _on_enemy_died() -> void:
 	_finish(_player_is_attacker)
 
+## Hot-seat second human: a keyboard-controlled FpsPlayer (hit box and controls) with
+## the piece model added as a puppet that copies its position every frame.
+func _setup_p2(e_def: Dictionary, scenes: Dictionary, e_type: int, e_color: int,
+		e_spawn: Vector3, p_spawn: Vector3) -> void:
+	_p2 = FpsPlayer.new()
+	_p2.is_p2 = true
+	add_child(_p2)
+	_p2.position = e_spawn
+	_p2.set_yaw(_yaw_towards(e_spawn, p_spawn))
+	_p2.hp_changed.connect(_on_enemy_hp)
+	_p2.hit_enemy.connect(_hud.hit_marker)
+	_p2.died.connect(_on_p2_died)
+	_p2.setup(e_def, self)
+	_p2.snap_camera()
+
+	_p2_view = FpsPuppet.new()
+	add_child(_p2_view)
+	_p2_view.piece_label = _enemy_name
+	_p2_view.setup(e_def, scenes.get(e_type) as PackedScene, e_type, e_color)
+	_p2_view.local_follow = true
+	# The puppet's own collider must not take hits: the FpsPlayer capsule is the hitbox.
+	for c in _p2_view.get_children():
+		if c is CollisionShape3D:
+			(c as CollisionShape3D).disabled = true
+	_p2_view.set_remote_state(e_spawn, _p2.get_yaw(), _p2.get_pitch())
+	_hud.set_enemy("%s  (%s)" % [_enemy_name, String(e_def["name"])], _p2.hp, _p2.max_hp)
+
+func _on_p2_died() -> void:
+	if _p2_view != null:
+		_p2_view.mark_dead()
+	_on_enemy_died()
+
+## Pause is allowed only in a running, non-LAN duel.
+func _on_pause_requested() -> void:
+	if _lan or _pause == null or _paused or _state != _State.FIGHTING:
+		return
+	_paused = true
+	get_tree().paused = true
+	_pause.open()
+
+func _on_resume_requested() -> void:
+	if not _paused:
+		return
+	_paused = false
+	get_tree().paused = false
+	_pause.close()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+## "خروج" during a duel is a surrender: attacker loses, or defender is taken.
+func _on_exit_requested() -> void:
+	if not _paused:
+		return
+	_paused = false
+	get_tree().paused = false
+	_pause.close()
+	_finish(not _player_is_attacker, "تسلیم")
+
 func _finish(attacker_won: bool, reason: String = "") -> void:
 	if _state == _State.ENDED:
 		return
 	_state = _State.ENDED
-	if _pvp:
-		for p: FpsPlayer in _pl:
-			p.enabled = false
-		var title := "CAPTURE!" if attacker_won else "ATTACK REPELLED"
-		var sub_txt := "The defending piece is eliminated" if attacker_won else "The attacker failed — turn lost"
-		if reason != "":
-			sub_txt = reason + " — " + sub_txt
-		var col := Color(0.4, 1.0, 0.4) if attacker_won else Color(1.0, 0.35, 0.3)
-		for h: FpsHud in _huds:
-			h.show_banner(title, sub_txt, col)
-		await get_tree().create_timer(END_DELAY).timeout
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		duel_finished.emit(attacker_won)
-		return
 	_player.enabled = false
-	_enemy.active = false
+	if _p2 != null:
+		_p2.enabled = false
+	if _enemy != null:
+		_enemy.active = false
 	if attacker_won:
-		_hud.show_banner("CAPTURE!", "The defending piece is eliminated", Color(0.4, 1.0, 0.4))
+		_hud.show_banner("گرفتن مهره!", "مهرهٔ مدافع حذف شد", Color(0.4, 1.0, 0.4))
 	else:
-		var sub := "The attacker failed — turn lost"
+		var sub := "مهاجم شکست خورد — نوبتش سوخت"
 		if reason != "":
 			sub = reason + " — " + sub
-		_hud.show_banner("ATTACK REPELLED", sub, Color(1.0, 0.35, 0.3))
+		_hud.show_banner("حمله دفع شد", sub, Color(1.0, 0.35, 0.3))
 	await get_tree().create_timer(END_DELAY).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	duel_finished.emit(attacker_won)
@@ -405,6 +469,9 @@ func _make_environment() -> Environment:
 	return env
 
 func _build_world() -> void:
+	if _map > 0:
+		FpsMaps.build(self, _map, HALF_X, HALF_Z)
+		return
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55.0, 35.0, 0.0)
 	sun.light_energy = 1.1
@@ -455,3 +522,7 @@ func _add_block(pos: Vector3, size: Vector3, color: Color) -> void:
 	cs.shape = sh
 	body.add_child(cs)
 	add_child(body)
+
+func _on_shot_banner_timeout() -> void:
+	if _state == _State.FIGHTING and _hud != null:
+		_hud.clear_banner()

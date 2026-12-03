@@ -3,8 +3,7 @@
 [ext_resource type="Script" uid="uid://s16ti15dmnl1" path="res://scripts/ui/main_menu.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://c4hw36xh8k7cs" path="res://scenes/ui/nickname_input.tscn" id="2_nick"]
 [ext_resource type="Texture2D" uid="uid://con2rpsbu3i2l" path="res://assets/textures/ui/duke.png" id="3_bqqt6"]
-[ext_resource type="FontFile" uid="uid://bn1f5cgy4rauy" path="res://assets/fonts/Montserrat-Regular.ttf" id="3_oa1go"]
-[ext_resource type="FontFile" uid="uid://b5wwdlpmaoo1t" path="res://assets/fonts/Montserrat-Bold.ttf" id="3_wu84c"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoNastaliqUrdu.ttf" id="3_oa1go"]
 [ext_resource type="Texture2D" uid="uid://b32gsnl100kls" path="res://assets/textures/ui/circuit.png" id="4_8ln24"]
 [ext_resource type="Texture2D" uid="uid://mcvy52eqkp8l" path="res://assets/textures/ui/pieces-grid.png" id="5_rtw2f"]
 [ext_resource type="Shader" uid="uid://c86ns8cq6mtk5" path="res://shaders/main_menu_bg_scroll.gdshader" id="6_bgscroll"]
@@ -26,15 +25,6 @@
 [ext_resource type="Theme" uid="uid://btb433dt14txa" path="res://themes/check_button.tres" id="22_svtp6"]
 [ext_resource type="Theme" uid="uid://4dx2mbasujkd" path="res://themes/menu_line_edit.tres" id="25_3wgol"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_icon_float"]
-shader = ExtResource("7_iconfloat")
-shader_parameter/float_amplitude = 10.0
-shader_parameter/float_speed = 2.4
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg_scroll"]
-shader = ExtResource("6_bgscroll")
-shader_parameter/scroll_speed = Vector2(-0.015, 0.0225)
-
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_settings_pad"]
 
 [sub_resource type="StyleBoxLine" id="StyleBoxLine_3wgol"]
@@ -45,18 +35,6 @@ grow_begin = 2.0
 grow_end = 2.0
 thickness = 2
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1dfpl"]
-content_margin_left = 0.0
-content_margin_top = 0.0
-content_margin_right = 0.0
-content_margin_bottom = 0.0
-bg_color = Color(1, 1, 1, 0.28627452)
-corner_radius_top_left = 5
-corner_radius_top_right = 5
-corner_radius_bottom_right = 5
-corner_radius_bottom_left = 5
-corner_detail = 5
-
 [node name="MainMenu" type="Control" unique_id=969542434]
 layout_mode = 3
 anchors_preset = 15
@@ -65,21 +43,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
-
-[node name="DukeIcon" type="TextureRect" parent="." unique_id=429281023]
-texture_filter = 4
-material = SubResource("ShaderMaterial_icon_float")
-layout_mode = 1
-anchors_preset = -1
-anchor_right = 0.4659584
-anchor_bottom = 1.0
-offset_right = -0.64001465
-offset_bottom = -0.23999023
-texture = ExtResource("3_bqqt6")
-expand_mode = 1
-stretch_mode = 5
-metadata/_edit_use_anchors_ = true
-metadata/_edit_lock_ = true
 
 [node name="Version" type="Label" parent="." unique_id=435606877]
 z_index = 10
@@ -96,7 +59,7 @@ theme_override_colors/font_color = Color(0.5650548, 0.91723067, 0.9613783, 1)
 theme_override_constants/outline_size = 10
 theme_override_fonts/font = ExtResource("3_oa1go")
 theme_override_font_sizes/font_size = 22
-text = "Created by: 0xM4R71N  |  Version: 1.0.0"
+text = "شاه‌کُش"
 vertical_alignment = 1
 metadata/_edit_use_anchors_ = true
 
@@ -104,58 +67,30 @@ metadata/_edit_use_anchors_ = true
 z_index = 10
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.47849998
-anchor_top = 0.10029633
-anchor_right = 0.9547917
-anchor_bottom = 0.29425928
+anchor_left = 0.035
+anchor_top = 0.02
+anchor_right = 0.30
+anchor_bottom = 0.21
 offset_left = 0.2800293
 offset_top = -0.32003784
 offset_right = -0.20007324
 offset_bottom = 0.19998169
 theme_override_colors/font_color = Color(0.5650548, 0.91723067, 0.9613783, 1)
 theme_override_constants/outline_size = 41
-theme_override_fonts/font = ExtResource("3_wu84c")
+theme_override_fonts/font = ExtResource("3_oa1go")
 theme_override_font_sizes/font_size = 110
-text = "Duke's Gambit"
+text = "شاه‌کُش"
 vertical_alignment = 1
 metadata/_edit_use_anchors_ = true
-
-[node name="Circuit" type="TextureRect" parent="." unique_id=315268659]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.5
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_bottom = 0.040039063
-grow_horizontal = 0
-texture = ExtResource("4_8ln24")
-expand_mode = 4
-stretch_mode = 4
-metadata/_edit_use_anchors_ = true
-metadata/_edit_lock_ = true
-
-[node name="Bg" type="TextureRect" parent="." unique_id=1741113824]
-z_index = -1
-texture_filter = 4
-material = SubResource("ShaderMaterial_bg_scroll")
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-texture = ExtResource("5_rtw2f")
-stretch_mode = 1
-metadata/_edit_lock_ = true
 
 [node name="MainPanel" type="PanelContainer" parent="." unique_id=97883763]
 z_index = 10
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.47864583
-anchor_top = 0.29444444
-anchor_right = 0.9546875
-anchor_bottom = 0.9
+anchor_left = 0.035
+anchor_top = 0.22
+anchor_right = 0.30
+anchor_bottom = 0.955
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("9_5dd4i")
@@ -166,59 +101,59 @@ layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/h_separation = 25
 theme_override_constants/v_separation = 20
-columns = 2
+columns = 1
 
 [node name="PvPBtn" type="Button" parent="MainPanel/MainVBox" unique_id=1470240247]
-custom_minimum_size = Vector2(0, 150)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("10_lgwnu")
-text = " Player vs Player"
+text = " دو نفره"
 icon = ExtResource("12_1ajci")
 alignment = 0
 
 [node name="PvAIBtn" type="Button" parent="MainPanel/MainVBox" unique_id=1442215935]
-custom_minimum_size = Vector2(0, 150)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("10_lgwnu")
-text = " Player vs AI"
+text = " مقابل رایانه"
 icon = ExtResource("11_rcqid")
 alignment = 0
 
 [node name="OnlineBtn" type="Button" parent="MainPanel/MainVBox" unique_id=1174281154]
-custom_minimum_size = Vector2(0, 150)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("10_lgwnu")
-text = " Online"
+text = " شبکه محلی"
 icon = ExtResource("13_qywvv")
 alignment = 0
 
 [node name="StatsBtn" type="Button" parent="MainPanel/MainVBox" unique_id=1952988221]
-custom_minimum_size = Vector2(0, 150)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("10_lgwnu")
-text = " Stats"
+text = " آمار"
 icon = ExtResource("14_j7ex8")
 alignment = 0
 
 [node name="SettingsBtn" type="Button" parent="MainPanel/MainVBox" unique_id=556680951]
-custom_minimum_size = Vector2(0, 150)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("10_lgwnu")
-text = " Settings"
+text = " تنظیمات"
 icon = ExtResource("14_a8gd2")
 alignment = 0
 
 [node name="QuitBtn" type="Button" parent="MainPanel/MainVBox" unique_id=204160667]
-custom_minimum_size = Vector2(0, 150)
+custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("10_lgwnu")
-text = " Quit"
+text = " خروج"
 icon = ExtResource("15_a8gd2")
 alignment = 0
 
@@ -232,7 +167,7 @@ theme_override_constants/separation = 25
 [node name="TitleLabel" type="Label" parent="MainPanel/PvPVBox" unique_id=893447260]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Player vs Player"
+text = "بازی دو نفره"
 horizontal_alignment = 1
 
 [node name="P1Row" type="HBoxContainer" parent="MainPanel/PvPVBox" unique_id=811576821]
@@ -243,7 +178,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "White player"
+text = "بازیکن سفید"
 
 [node name="Input" parent="MainPanel/PvPVBox/P1Row" unique_id=1478746576 instance=ExtResource("2_nick")]
 custom_minimum_size = Vector2(300, 40)
@@ -258,7 +193,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Black player"
+text = "بازیکن سیاه"
 
 [node name="Input" parent="MainPanel/PvPVBox/P2Row" unique_id=797808769 instance=ExtResource("2_nick")]
 custom_minimum_size = Vector2(300, 40)
@@ -273,7 +208,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Time"
+text = "زمان"
 
 [node name="TimeOption" type="OptionButton" parent="MainPanel/PvPVBox/TimeControlRow" unique_id=689579397]
 layout_mode = 2
@@ -291,13 +226,13 @@ autowrap_mode = 3
 [node name="StartBtn" type="Button" parent="MainPanel/PvPVBox" unique_id=1781759922]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Start Game"
+text = "شروع بازی"
 alignment = 0
 
 [node name="BackBtn" type="Button" parent="MainPanel/PvPVBox" unique_id=633771698]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Back"
+text = "بازگشت"
 alignment = 0
 
 [node name="PvAIVBox" type="VBoxContainer" parent="MainPanel" unique_id=455168554]
@@ -310,7 +245,7 @@ theme_override_constants/separation = 25
 [node name="TitleLabel" type="Label" parent="MainPanel/PvAIVBox" unique_id=1738268734]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Player vs AI"
+text = "بازی با رایانه"
 horizontal_alignment = 1
 
 [node name="PlayerRow" type="HBoxContainer" parent="MainPanel/PvAIVBox" unique_id=1882615930]
@@ -321,7 +256,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Your name"
+text = "نام شما"
 
 [node name="Input" parent="MainPanel/PvAIVBox/PlayerRow" unique_id=860193888 instance=ExtResource("2_nick")]
 custom_minimum_size = Vector2(300, 40)
@@ -336,7 +271,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Time"
+text = "زمان"
 
 [node name="TimeOption" type="OptionButton" parent="MainPanel/PvAIVBox/TimeControlRow" unique_id=1281437693]
 layout_mode = 2
@@ -351,7 +286,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Play as"
+text = "رنگ شما"
 
 [node name="ColorOption" type="OptionButton" parent="MainPanel/PvAIVBox/ColorRow" unique_id=809045142]
 layout_mode = 2
@@ -366,7 +301,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "AI Difficulty"
+text = "سطح رایانه"
 
 [node name="AIDifficultyOption" type="OptionButton" parent="MainPanel/PvAIVBox/AIStrengthRow" unique_id=1791610626]
 layout_mode = 2
@@ -384,12 +319,12 @@ autowrap_mode = 3
 [node name="StartBtn" type="Button" parent="MainPanel/PvAIVBox" unique_id=2025251065]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Start Game"
+text = "شروع بازی"
 
 [node name="BackBtn" type="Button" parent="MainPanel/PvAIVBox" unique_id=1462552386]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Back"
+text = "بازگشت"
 
 [node name="StatsVBox" type="VBoxContainer" parent="MainPanel" unique_id=661461912]
 visible = false
@@ -401,7 +336,7 @@ theme_override_constants/separation = 25
 [node name="Title" type="Label" parent="MainPanel/StatsVBox" unique_id=1549087602]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Statistics"
+text = "آمار بازیکنان"
 horizontal_alignment = 1
 
 [node name="ScrollContainer" type="ScrollContainer" parent="MainPanel/StatsVBox" unique_id=349490233]
@@ -420,48 +355,48 @@ columns = 7
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Player"
+text = "بازیکن"
 
 [node name="HeaderElo" type="Label" parent="MainPanel/StatsVBox/ScrollContainer/StatsTable" unique_id=1895325612]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "ELO"
+text = "امتیاز"
 
 [node name="HeaderWins" type="Label" parent="MainPanel/StatsVBox/ScrollContainer/StatsTable" unique_id=885228286]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Wins"
+text = "برد"
 
 [node name="HeaderLosses" type="Label" parent="MainPanel/StatsVBox/ScrollContainer/StatsTable" unique_id=921827421]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Losses"
+text = "باخت"
 
 [node name="HeaderDraws" type="Label" parent="MainPanel/StatsVBox/ScrollContainer/StatsTable" unique_id=1327091562]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Draws"
+text = "مساوی"
 
 [node name="HeaderAvgMove" type="Label" parent="MainPanel/StatsVBox/ScrollContainer/StatsTable" unique_id=258930572]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Avg Move"
+text = "میانگین حرکت"
 
 [node name="HeaderGames" type="Label" parent="MainPanel/StatsVBox/ScrollContainer/StatsTable" unique_id=346051290]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Games"
+text = "بازی‌ها"
 
 [node name="BackBtn" type="Button" parent="MainPanel/StatsVBox" unique_id=1196503376]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Back"
+text = "بازگشت"
 
 [node name="SettingsVBox" type="VBoxContainer" parent="MainPanel" unique_id=1103937944]
 visible = false
@@ -473,7 +408,7 @@ theme_override_constants/separation = 12
 [node name="Title" type="Label" parent="MainPanel/SettingsVBox" unique_id=2128207688]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Settings"
+text = "تنظیمات"
 horizontal_alignment = 1
 
 [node name="SettingsScroll" type="ScrollContainer" parent="MainPanel/SettingsVBox" unique_id=888000001]
@@ -497,7 +432,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Music Volume"
+text = "صدای موسیقی"
 
 [node name="MusicVolSlider" type="HSlider" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/MusicVolRow" unique_id=848671361]
 layout_mode = 2
@@ -526,7 +461,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "SFX Volume"
+text = "صدای جلوه‌ها"
 
 [node name="SFXVolSlider" type="HSlider" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/SFXVolRow" unique_id=1578007712]
 layout_mode = 2
@@ -569,7 +504,7 @@ custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Auto-rotate camera after move"
+text = "چرخش خودکار دوربین پس از حرکت"
 
 [node name="FacePlayerCheck" type="CheckButton" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/FacePlayerRow" unique_id=847821193]
 layout_mode = 2
@@ -587,7 +522,7 @@ custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Kill Cam"
+text = "دوربین صحنهٔ گرفتن مهره"
 
 [node name="KillCamCheck" type="CheckButton" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/KillCamRow" unique_id=262230345]
 layout_mode = 2
@@ -606,7 +541,7 @@ custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Visual effects (VFX)"
+text = "جلوه‌های بصری"
 
 [node name="VFXCheck" type="CheckButton" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/VFXRow" unique_id=2064261084]
 layout_mode = 2
@@ -637,7 +572,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Pan Sensitivity"
+text = "حساسیت چرخش دوربین"
 
 [node name="PanSensSlider" type="HSlider" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/PanSensRow" unique_id=1200927991]
 layout_mode = 2
@@ -667,7 +602,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Tilt Sensitivity"
+text = "حساسیت شیب دوربین"
 
 [node name="TiltSensSlider" type="HSlider" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/TiltSensRow" unique_id=1414890674]
 layout_mode = 2
@@ -711,7 +646,7 @@ custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Board notation"
+text = "نمایش حروف و ارقام صفحه"
 
 [node name="NotationVisibleCheck" type="CheckButton" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/NotationVisibleRow" unique_id=600134901]
 layout_mode = 2
@@ -730,7 +665,7 @@ custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Highlight last move"
+text = "نمایش آخرین حرکت"
 
 [node name="NotationHighlightCheck" type="CheckButton" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/NotationHighlightRow" unique_id=1304872017]
 layout_mode = 2
@@ -762,12 +697,12 @@ custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("16_a8gd2")
-text = "Game Replay"
+text = "بازپخش بازی"
 
 [node name="LoadReplayBtn" type="Button" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/ReplayRow" unique_id=1180609618]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Load CSV…"
+text = "بارگذاری فایل CSV…"
 
 [node name="Empty" type="Control" parent="MainPanel/SettingsVBox/SettingsScroll/SettingsContent/ReplayRow" unique_id=1768845445]
 layout_mode = 2
@@ -775,7 +710,7 @@ layout_mode = 2
 [node name="BackBtn" type="Button" parent="MainPanel/SettingsVBox" unique_id=775881788]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Back"
+text = "بازگشت"
 
 [node name="OnlineConnectVBox" type="VBoxContainer" parent="MainPanel" unique_id=2136435936]
 visible = false
@@ -787,7 +722,7 @@ theme_override_constants/separation = 25
 [node name="TitleLabel" type="Label" parent="MainPanel/OnlineConnectVBox" unique_id=372993902]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Online — Connect"
+text = "شبکهٔ آنلاین — اتصال"
 horizontal_alignment = 1
 
 [node name="URLRow" type="HBoxContainer" parent="MainPanel/OnlineConnectVBox" unique_id=747014050]
@@ -798,7 +733,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Server URL"
+text = "نشانی سرور"
 
 [node name="URLInput" type="LineEdit" parent="MainPanel/OnlineConnectVBox/URLRow" unique_id=888840217]
 custom_minimum_size = Vector2(300, 40)
@@ -816,14 +751,14 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Nickname"
+text = "نام مستعار"
 
 [node name="NickInput" type="LineEdit" parent="MainPanel/OnlineConnectVBox/NickRow" unique_id=209750010]
 custom_minimum_size = Vector2(300, 40)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("25_3wgol")
-placeholder_text = "Your nickname (1–15 chars)"
+placeholder_text = "نام مستعار شما (۱ تا ۱۵ حرف)"
 max_length = 15
 
 [node name="StatusLabel" type="Label" parent="MainPanel/OnlineConnectVBox" unique_id=871274573]
@@ -836,12 +771,12 @@ autowrap_mode = 3
 [node name="ConnectBtn" type="Button" parent="MainPanel/OnlineConnectVBox" unique_id=1834713196]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Connect"
+text = "اتصال"
 
 [node name="BackBtn" type="Button" parent="MainPanel/OnlineConnectVBox" unique_id=790071612]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Back"
+text = "بازگشت"
 
 [node name="OnlineLobbyVBox" type="VBoxContainer" parent="MainPanel" unique_id=1578426827]
 visible = false
@@ -853,13 +788,13 @@ theme_override_constants/separation = 18
 [node name="TitleLabel" type="Label" parent="MainPanel/OnlineLobbyVBox" unique_id=599378867]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Online — Lobby"
+text = "شبکهٔ آنلاین — سالن"
 horizontal_alignment = 1
 
 [node name="CountLabel" type="Label" parent="MainPanel/OnlineLobbyVBox" unique_id=1224356665]
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "0 players online · 0 rooms"
+text = "۰ بازیکن آنلاین · ۰ اتاق"
 horizontal_alignment = 1
 
 [node name="SearchRow" type="HBoxContainer" parent="MainPanel/OnlineLobbyVBox" unique_id=-1193732735]
@@ -870,7 +805,7 @@ theme_override_constants/separation = 12
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("25_3wgol")
-placeholder_text = "Search rooms..."
+placeholder_text = "جستجوی اتاق‌ها…"
 max_length = 40
 
 [node name="ScrollContainer" type="ScrollContainer" parent="MainPanel/OnlineLobbyVBox" unique_id=2008308365]
@@ -893,18 +828,18 @@ theme_override_constants/separation = 16
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("12_flqon")
-text = "Refresh"
+text = "نوسازی"
 
 [node name="CreateBtn" type="Button" parent="MainPanel/OnlineLobbyVBox/ActionsRow" unique_id=97119650]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("12_flqon")
-text = "Create Room"
+text = "ساخت اتاق"
 
 [node name="BackBtn" type="Button" parent="MainPanel/OnlineLobbyVBox" unique_id=2022280372]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Back"
+text = "بازگشت"
 
 [node name="OnlineCreateRoomVBox" type="VBoxContainer" parent="MainPanel" unique_id=1370358513]
 visible = false
@@ -916,7 +851,7 @@ theme_override_constants/separation = 25
 [node name="TitleLabel" type="Label" parent="MainPanel/OnlineCreateRoomVBox" unique_id=849928161]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Online — Create Room"
+text = "شبکهٔ آنلاین — ساخت اتاق"
 horizontal_alignment = 1
 
 [node name="NameRow" type="HBoxContainer" parent="MainPanel/OnlineCreateRoomVBox" unique_id=2057024348]
@@ -927,14 +862,14 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Room name"
+text = "نام اتاق"
 
 [node name="NameInput" type="LineEdit" parent="MainPanel/OnlineCreateRoomVBox/NameRow" unique_id=960896557]
 custom_minimum_size = Vector2(300, 40)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("25_3wgol")
-placeholder_text = "Room name"
+placeholder_text = "نام اتاق"
 max_length = 24
 
 [node name="ColorRow" type="HBoxContainer" parent="MainPanel/OnlineCreateRoomVBox" unique_id=1599538935]
@@ -945,7 +880,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Your color"
+text = "رنگ شما"
 
 [node name="ColorOption" type="OptionButton" parent="MainPanel/OnlineCreateRoomVBox/ColorRow" unique_id=1393114162]
 layout_mode = 2
@@ -960,7 +895,7 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Time control"
+text = "زمان بازی"
 
 [node name="TimeOption" type="OptionButton" parent="MainPanel/OnlineCreateRoomVBox/TimeRow" unique_id=1185909100]
 layout_mode = 2
@@ -975,14 +910,14 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Password"
+text = "گذرواژه"
 
 [node name="PasswordInput" type="LineEdit" parent="MainPanel/OnlineCreateRoomVBox/PasswordRow" unique_id=567608082]
 custom_minimum_size = Vector2(300, 40)
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("25_3wgol")
-placeholder_text = "Optional"
+placeholder_text = "اختیاری"
 max_length = 64
 secret = true
 
@@ -996,12 +931,12 @@ autowrap_mode = 3
 [node name="CreateConfirmBtn" type="Button" parent="MainPanel/OnlineCreateRoomVBox" unique_id=923589128]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Create"
+text = "ساخت"
 
 [node name="BackBtn" type="Button" parent="MainPanel/OnlineCreateRoomVBox" unique_id=441729539]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Back"
+text = "بازگشت"
 
 [node name="OnlineJoinVBox" type="VBoxContainer" parent="MainPanel" unique_id=120272478]
 visible = false
@@ -1013,7 +948,7 @@ theme_override_constants/separation = 25
 [node name="TitleLabel" type="Label" parent="MainPanel/OnlineJoinVBox" unique_id=428406633]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Join Room"
+text = "ورود به اتاق"
 horizontal_alignment = 1
 
 [node name="RoomNameLabel" type="Label" parent="MainPanel/OnlineJoinVBox" unique_id=344462133]
@@ -1029,13 +964,13 @@ theme_override_constants/separation = 40
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Password"
+text = "گذرواژه"
 
 [node name="PasswordInput" type="LineEdit" parent="MainPanel/OnlineJoinVBox/PasswordRow" unique_id=535059860]
 layout_mode = 2
 size_flags_horizontal = 3
 theme = ExtResource("25_3wgol")
-placeholder_text = "Room password"
+placeholder_text = "گذرواژهٔ اتاق"
 max_length = 64
 secret = true
 
@@ -1049,12 +984,12 @@ autowrap_mode = 3
 [node name="JoinConfirmBtn" type="Button" parent="MainPanel/OnlineJoinVBox" unique_id=1573836379]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Join"
+text = "ورود"
 
 [node name="BackBtn" type="Button" parent="MainPanel/OnlineJoinVBox" unique_id=1294548547]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Back"
+text = "بازگشت"
 
 [node name="OnlineRoomWaitVBox" type="VBoxContainer" parent="MainPanel" unique_id=1488675419]
 visible = false
@@ -1066,7 +1001,7 @@ theme_override_constants/separation = 18
 [node name="TitleLabel" type="Label" parent="MainPanel/OnlineRoomWaitVBox" unique_id=64804639]
 layout_mode = 2
 theme = ExtResource("16_hstxw")
-text = "Online — Room"
+text = "شبکهٔ آنلاین — اتاق"
 horizontal_alignment = 1
 
 [node name="RoomTitle" type="Label" parent="MainPanel/OnlineRoomWaitVBox" unique_id=63214255]
@@ -1077,12 +1012,12 @@ horizontal_alignment = 1
 [node name="WhiteLabel" type="Label" parent="MainPanel/OnlineRoomWaitVBox" unique_id=294238222]
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "White: (waiting...)"
+text = "سفید: (در انتظار…)"
 
 [node name="BlackLabel" type="Label" parent="MainPanel/OnlineRoomWaitVBox" unique_id=23967232]
 layout_mode = 2
 theme = ExtResource("16_a8gd2")
-text = "Black: (waiting...)"
+text = "سیاه: (در انتظار…)"
 
 [node name="InfoLabel" type="Label" parent="MainPanel/OnlineRoomWaitVBox" unique_id=1682146276]
 layout_mode = 2
@@ -1100,22 +1035,9 @@ autowrap_mode = 3
 visible = false
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Start game"
+text = "شروع بازی"
 
 [node name="LeaveBtn" type="Button" parent="MainPanel/OnlineRoomWaitVBox" unique_id=263218362]
 layout_mode = 2
 theme = ExtResource("12_flqon")
-text = "Leave room"
-
-[node name="Panel" type="Panel" parent="." unique_id=1354729672]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.4609375
-anchor_top = 0.09962963
-anchor_right = 0.46593753
-anchor_bottom = 0.8996296
-offset_top = 0.3999939
-offset_right = -0.2800293
-offset_bottom = -0.2800293
-theme_override_styles/panel = SubResource("StyleBoxFlat_1dfpl")
-metadata/_edit_use_anchors_ = true
+text = "ترک اتاق"

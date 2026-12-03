@@ -188,7 +188,7 @@ func _on_disconnect_pressed() -> void:
 func _on_player_kicked(reason: String, is_ban: bool) -> void:
 	if _kicked_panel == null:
 		return
-	_kicked_title.text = "You are banned" if is_ban else "You were kicked"
+	_kicked_title.text = "شما مسدود شدید" if is_ban else "شما اخراج شدید"
 	_kicked_reason.text = reason
 	_kicked_panel.visible = true
 	if _surrender_btn != null:
@@ -234,7 +234,7 @@ func set_replay_mode(enabled: bool) -> void:
 
 func update_replay_progress(current: int, total: int) -> void:
 	if _replay_progress_label != null:
-		_replay_progress_label.text = "%d / %d" % [current, total]
+		_replay_progress_label.text = FaText.digits("%d / %d" % [current, total])
 	if _replay_progress_bar != null:
 		_replay_progress_bar.max_value = maxf(1, total)
 		_replay_progress_bar.value = current
@@ -343,7 +343,7 @@ func _on_export_pressed() -> void:
 	var dialog := FileDialog.new()
 	dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
-	dialog.filters = PackedStringArray(["*.csv ; CSV Files"])
+	dialog.filters = PackedStringArray(["*.csv ; فایل‌های CSV"])
 	dialog.current_file = suggested
 	get_tree().root.add_child(dialog)
 	dialog.popup_centered(Vector2i(900, 600))
@@ -359,7 +359,7 @@ func _on_export_pressed() -> void:
 		file.close()
 		dialog.queue_free()
 		_export_btn.disabled = true
-		_export_btn.text = "Exported!"
+		_export_btn.text = "ذخیره شد!"
 	)
 	dialog.canceled.connect(dialog.queue_free)
 
@@ -370,7 +370,7 @@ func _sanitize_filename(s: String) -> String:
 			out += "_"
 		else:
 			out += ch
-	return out if out != "" else "Player"
+	return out if out != "" else "بازیکن"
 
 func _export_sq(sq: Vector2i) -> String:
 	return "%s%d" % [String.chr(97 + (7 - sq.x)), sq.y + 1]
@@ -394,7 +394,7 @@ func _export_move_type(mt: int) -> String:
 		ChessEnums.MoveType.EN_PASSANT:          return "EnPassant"
 		ChessEnums.MoveType.PROMOTION:           return "Promotion"
 		ChessEnums.MoveType.PROMOTION_CAPTURE:   return "PromotionCapture"
-		_:                                       return "Unknown"
+		_:                                       return "نامشخص"
 
 func _export_notation(mv: ChessMove) -> String:
 	match mv.move_type:

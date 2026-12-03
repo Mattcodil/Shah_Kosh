@@ -7,7 +7,7 @@ extends Control
 # ── Constants ──────────────────────────────────────────────────────────────
 const ICON_SIZE  := 36
 const HISTORY_ICON_SIZE := 38
-const CAPTURED_BADGE_FONT := preload("res://assets/fonts/Montserrat-Regular.ttf")
+const CAPTURED_BADGE_FONT := preload("res://assets/fonts/NotoNastaliqUrdu.ttf")
 const HISTORY_LABEL_THEME := preload("res://themes/history_label.tres")
 const PLAYER_CARD_THEME := preload("res://themes/player_card.tres")
 const PLAYER_CARD_ACTIVE_THEME := preload("res://themes/player_card_active.tres")
@@ -131,10 +131,10 @@ func setup(white_name: String, white_elo: int,
 	_has_time_limit = has_time_limit
 	_apply_player_name(ChessEnums.PieceColor.WHITE, white_name)
 	(_elo_lbl [ChessEnums.PieceColor.WHITE] as Label).text = \
-		white_elo_override if white_elo_override != "" else "ELO %d" % white_elo
+		white_elo_override if white_elo_override != "" else "امتیاز " + FaText.digits(white_elo)
 	_apply_player_name(ChessEnums.PieceColor.BLACK, black_name)
 	(_elo_lbl [ChessEnums.PieceColor.BLACK] as Label).text = \
-		black_elo_override if black_elo_override != "" else "ELO %d" % black_elo
+		black_elo_override if black_elo_override != "" else "امتیاز " + FaText.digits(black_elo)
 	(_elo_lbl[ChessEnums.PieceColor.WHITE] as Label).visible = show_elo
 	(_elo_lbl[ChessEnums.PieceColor.BLACK] as Label).visible = show_elo
 
@@ -179,13 +179,13 @@ func update_ai_eval(color: int, score: int) -> void:
 	if pill == null or lbl == null or not pill.visible:
 		return
 	if score > 0:
-		lbl.text = "+%d" % score
+		lbl.text = FaText.digits("+%d" % score)
 		lbl.add_theme_color_override("font_color", Color(0.25, 0.9, 0.35))
 	elif score < 0:
-		lbl.text = "%d" % score
+		lbl.text = FaText.digits(score)
 		lbl.add_theme_color_override("font_color", Color(0.95, 0.25, 0.25))
 	else:
-		lbl.text = "0"
+		lbl.text = "۰"
 		lbl.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
 
 func reset_move_history() -> void:
@@ -213,7 +213,7 @@ func append_move_to_history(mv: ChessMove) -> void:
 	var turn_lbl := Label.new()
 	turn_lbl.custom_minimum_size = Vector2(72, 0)
 	turn_lbl.theme = HISTORY_LABEL_THEME
-	turn_lbl.text = turn_prefix
+	turn_lbl.text = FaText.digits(turn_prefix)
 	row.add_child(turn_lbl)
 
 	var piece_icon := _build_piece_icon(mv.piece_color, mv.piece_type, HISTORY_ICON_SIZE)
@@ -223,7 +223,7 @@ func append_move_to_history(mv: ChessMove) -> void:
 	if mv.is_capture():
 		var x_lbl := Label.new()
 		x_lbl.theme = HISTORY_LABEL_THEME
-		x_lbl.text = "x"
+		x_lbl.text = "×"
 		row.add_child(x_lbl)
 
 		var cap_icon := _build_piece_icon(1 - mv.piece_color, mv.captured_type, HISTORY_ICON_SIZE)
@@ -233,7 +233,7 @@ func append_move_to_history(mv: ChessMove) -> void:
 	var move_lbl := Label.new()
 	move_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	move_lbl.theme = HISTORY_LABEL_THEME
-	move_lbl.text = _move_notation(mv)
+	move_lbl.text = FaText.notation(_move_notation(mv))
 	row.add_child(move_lbl)
 
 	_history_list.add_child(row)
@@ -334,7 +334,7 @@ func _build_captured_badge(color: int, piece_type: int, count: int) -> Control:
 	row.add_child(icon)
 
 	var count_lbl := Label.new()
-	count_lbl.text = "%dx" % count
+	count_lbl.text = "×" + FaText.digits(count)
 	count_lbl.add_theme_font_override("font", CAPTURED_BADGE_FONT)
 	count_lbl.add_theme_font_size_override("font_size", 18)
 	count_lbl.add_theme_color_override("font_color", Color8(7, 41, 51, 255))
@@ -538,11 +538,11 @@ func update_timer(color: int, ms: int) -> void:
 		var total_secs: int = int(ms / 1000.0)
 		var mins: int = int(total_secs / 60.0)
 		var secs: int = total_secs % 60
-		lbl.text = "%d:%02d" % [mins, secs]
+		lbl.text = FaText.digits("%d:%02d" % [mins, secs])
 	else:
 		var secs: int = int(ms / 1000.0)
 		var frac: int = int((ms % 1000) / 100.0)
-		lbl.text = "%d.%ds ⏱" % [secs, frac]
+		lbl.text = FaText.digits("%d.%d" % [secs, frac]) + " ثانیه"
 
 ## Swap player-card themes so the side on turn pops visually.
 ## Pass WHITE/BLACK to highlight that side; any other value clears both.

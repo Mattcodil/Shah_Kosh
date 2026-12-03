@@ -111,8 +111,8 @@ func _refresh_suggestions() -> void:
 		var player_name: String = str(profile.get("name", ""))
 		var elo: int = int(profile.get("elo", 1000))
 		var btn := Button.new()
-		btn.text = "%s (ELO %d)" % [player_name, elo]
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.text = "%s (امتیاز %s)" % [player_name, FaText.digits(elo)]
+		btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.flat = true
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
